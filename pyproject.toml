@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dgx-spark-benchy"
+version = "0.1.0"
+description = "Real-world LLM benchmarking suite for NVIDIA DGX Spark (GB10) — speed, capacity, eval quality, and Hermes Score"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Abhishek Rai", email = "abhishek085@gmail.com"},
+]
+maintainers = [
+    {name = "Nokast Community"},
+]
+keywords = [
+    "dgx-spark",
+    "dgx-spark-benchmark",
+    "llm-benchmark",
+    "local-llm",
+    "nvidia-gb10",
+    "model-evaluation",
+    "agent-benchmark",
+    "tool-calling",
+    "inference-benchmark",
+    "vllm",
+    "llama-cpp",
+    "nvfp4",
+    "gptq",
+    "quantization",
+    "huggingface",
+    "nokast",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/abhishek085/dgx_spark_benchy"
+"Repository" = "https://github.com/abhishek085/dgx_spark_benchy"
+"Bug Tracker" = "https://github.com/abhishek085/dgx_spark_benchy/issues"
+"Leaderboard" = "https://abhishek085.github.io/dgx_spark_benchy/results/LEADERBOARD.html"
+
+[project.scripts]
+dgx-bench = "spark_bench_plus:main"
+dgx-leaderboard = "leaderboard:main"
+dgx-model-wiki = "model_wiki:main"
+
+[tool.setuptools.packages.find]
+include = ["*"]

@@ -12,10 +12,10 @@
 </p>
 
 <p align="center">
-  <a href="#"><img alt="python" src="https://img.shields.io/badge/python-3.10%2B-blue"></a>
-  <a href="#"><img alt="deps" src="https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen"></a>
-  <a href="#"><img alt="license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
-  <a href="#"><img alt="status" src="https://img.shields.io/badge/status-active-success"></a>
+  <a href="https://www.python.org/downloads/"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue?style=flat-square&logo=python"></a>
+  <a href="https://github.com/abhishek085/dgx_spark_benchy/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square"></a>
+  <a href="https://github.com/abhishek085/dgx_spark_benchy/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/abhishek085/dgx_spark_benchy?style=flat-square&logo=github"></a>
+  <a href="https://github.com/abhishek085/dgx_spark_benchy/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/abhishek085/dgx_spark_benchy?style=flat-square"></a>
 </p>
 
 ---
@@ -38,6 +38,8 @@ single-request benchmark that ignores what happens under concurrency.
 **Scope:** this is a single-machine benchmark. Everything here runs on one DGX Spark box (128GB
 unified memory, one GB10 chip). If you're clustering multiple Sparks together, there's one
 optional command for that (`interconnect`) and it's the only piece that doesn't apply otherwise.
+
+**Keywords:** NVIDIA DGX Spark benchmark, GB10 benchmark, LLM inference benchmark, local LLM benchmark, agent benchmark, tool-calling benchmark, concurrency benchmark, GPTQ quantization benchmark, FP4 benchmark, GGUF benchmark, local AI benchmark, personal AI agent benchmark, model comparison, inference speed, TTFT, decode speed, vLLM benchmark, llama.cpp benchmark
 
 👉 **[results/LEADERBOARD.html](results/LEADERBOARD.html)** — the actual numbers, one row per
 model, plain-language columns.
@@ -200,6 +202,32 @@ dgx_spark_benchy/
 Scenarios, workload profiles, and graders are all just data — adding one is adding a dict to a
 list. PRs adding realistic profiles for other popular harnesses, or closing the gaps above, are
 welcome.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Community & Discussion
+
+- **GitHub Issues** — Report bugs, submit model benchmarks, request features
+- **Discord** — Join the #dgx-spark thread at [Nokast DFW](https://discord.gg/nokast) for real-time discussion
+- **X/Twitter** — [@abhi43210](https://x.com/abhi43210) — follow for benchmark updates and new model results
+
+## Installation
+
+### Clone & run (no dependencies)
+
+```bash
+git clone https://github.com/abhishek085/dgx_spark_benchy.git
+cd dgx_spark_benchy
+python3 spark_bench_plus.py --help
+```
+
+### pip install (coming soon)
+
+```bash
+pip install dgx-spark-benchy
+```
 
 ## License
 
