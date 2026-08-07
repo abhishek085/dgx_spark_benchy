@@ -27,6 +27,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CSV = os.path.join(HERE, "results", "spark_bench_plus.csv")
 DEFAULT_OUT = os.path.join(HERE, "results", "LEADERBOARD.md")
 DEFAULT_HTML_OUT = os.path.join(HERE, "results", "LEADERBOARD.html")
+LOGO_PATH = os.path.join(HERE, "assets", "logo.svg")
+
+# Validated 8-slot categorical palette (light, dark) -- CVD-safe adjacent-pair ordering, see
+# dataviz skill's references/palette.md. Used for section accents and "Best for..." badges;
+# never cycled within one chart/table, only reused across unrelated section headers.
+CAT_COLORS = [
+    ("#2a78d6", "#3987e5"),  # 1 blue
+    ("#eb6834", "#d95926"),  # 2 orange
+    ("#1baf7a", "#199e70"),  # 3 aqua
+    ("#eda100", "#c98500"),  # 4 yellow
+    ("#e87ba4", "#d55181"),  # 5 magenta
+    ("#008300", "#008300"),  # 6 green
+    ("#4a3aa7", "#9085e9"),  # 7 violet
+    ("#e34948", "#e66767"),  # 8 red
+]
+
+
+def _load_logo_inline():
+    """Reads assets/logo.svg and strips its fixed width/height so a wrapping element (with its
+    own CSS size) controls how big it renders -- same SVG, works at any size in the page."""
+    try:
+        with open(LOGO_PATH) as f:
+            svg = f.read()
+    except OSError:
+        return ""
+    return re.sub(r'\swidth="256"\sheight="256"', "", svg, count=1)
+
+
+def _cat_badge(idx, text):
+    slot = (idx % len(CAT_COLORS)) + 1
+    return f'<span class="cat-badge cat-{slot}">{html.escape(text)}</span>'
 
 
 def load_rows(csv_path):
@@ -420,12 +451,15 @@ HTML_TEMPLATE = """<!doctype html>
     --good-wash:   #e8f7e8;
     --warning:     #b8790a;
     --warning-wash:#fdf2e0;
+    --brand-1: #38bdf8; --brand-2: #a78bfa;
+    --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1baf7a; --cat-4: #eda100;
+    --cat-5: #e87ba4; --cat-6: #008300; --cat-7: #4a3aa7; --cat-8: #e34948;
   }}
   @media (prefers-color-scheme: dark) {{
     :root:where(:not([data-theme="light"])) .viz-root {{
       color-scheme: dark;
-      --page:        #0d0d0d;
-      --surface-1:   #17181b;
+      --page:        #0a0a0d;
+      --surface-1:   #16171c;
       --text-primary:   #ffffff;
       --text-secondary: #c3c2b7;
       --text-muted:     #8b8a84;
@@ -437,12 +471,15 @@ HTML_TEMPLATE = """<!doctype html>
       --good-wash:   #12271a;
       --warning:     #d9a441;
       --warning-wash:#2b2213;
+      --brand-1: #7dd3fc; --brand-2: #a78bfa;
+      --cat-1: #3987e5; --cat-2: #d95926; --cat-3: #199e70; --cat-4: #c98500;
+      --cat-5: #d55181; --cat-6: #008300; --cat-7: #9085e9; --cat-8: #e66767;
     }}
   }}
   :root[data-theme="dark"] .viz-root {{
     color-scheme: dark;
-    --page:        #0d0d0d;
-    --surface-1:   #17181b;
+    --page:        #0a0a0d;
+    --surface-1:   #16171c;
     --text-primary:   #ffffff;
     --text-secondary: #c3c2b7;
     --text-muted:     #8b8a84;
@@ -454,6 +491,9 @@ HTML_TEMPLATE = """<!doctype html>
     --good-wash:   #12271a;
     --warning:     #d9a441;
     --warning-wash:#2b2213;
+    --brand-1: #7dd3fc; --brand-2: #a78bfa;
+    --cat-1: #3987e5; --cat-2: #d95926; --cat-3: #199e70; --cat-4: #c98500;
+    --cat-5: #d55181; --cat-6: #008300; --cat-7: #9085e9; --cat-8: #e66767;
   }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; }}
@@ -462,21 +502,44 @@ HTML_TEMPLATE = """<!doctype html>
     background: var(--page); color: var(--text-primary);
   }}
   .wrap {{ max-width: 1180px; margin: 0 auto; padding: 0 1.25rem 3rem; }}
-  header.hero {{ padding: 2.4rem 0 1.4rem; }}
-  h1 {{ font-size: 1.65rem; font-weight: 700; margin: 0 0 0.25rem; letter-spacing: -0.01em; }}
-  .byline {{ color: var(--text-muted); font-size: 0.8rem; margin: 0 0 0.9rem; }}
-  .subtitle {{ color: var(--text-secondary); font-size: 0.98rem; margin: 0 0 0.5rem; max-width: 70ch; line-height: 1.5; }}
-  .meta {{ color: var(--text-muted); font-size: 0.8rem; margin: 0 0 1.6rem; }}
+  header.hero {{
+    padding: 2.6rem 0 1.6rem; position: relative; overflow: hidden;
+  }}
+  header.hero::before {{
+    content: ""; position: absolute; top: -60%; left: -10%; width: 60%; height: 220%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--brand-1) 20%, transparent) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }}
+  header.hero::after {{
+    content: ""; position: absolute; top: -60%; right: -10%; width: 55%; height: 220%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--brand-2) 18%, transparent) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }}
+  .brand-row {{ position: relative; z-index: 1; display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.7rem; }}
+  .logo-mark {{ width: 52px; height: 52px; flex: none; display: block; filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--brand-2) 35%, transparent)); }}
+  .logo-mark svg {{ width: 100%; height: 100%; display: block; }}
+  h1.wordmark {{
+    font-size: 2.1rem; font-weight: 800; margin: 0; letter-spacing: -0.02em; line-height: 1.1;
+    background: linear-gradient(120deg, var(--brand-1), var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }}
+  .byline {{ position: relative; z-index: 1; color: var(--text-muted); font-size: 0.8rem; margin: 0.2rem 0 0.9rem; }}
+  .subtitle {{ position: relative; z-index: 1; color: var(--text-secondary); font-size: 0.98rem; margin: 0 0 0.5rem; max-width: 70ch; line-height: 1.5; }}
+  .meta {{ position: relative; z-index: 1; color: var(--text-muted); font-size: 0.8rem; margin: 0 0 1.6rem; }}
 
   nav.pagenav {{
     position: sticky; top: 0; z-index: 10; background: var(--page);
     border-bottom: 1px solid var(--border); padding: 0.7rem 0; margin-bottom: 1.8rem;
-    display: flex; gap: 1.4rem; overflow-x: auto; white-space: nowrap;
+    display: flex; gap: 1.5rem; overflow-x: auto; white-space: nowrap;
   }}
   nav.pagenav a {{
-    color: var(--text-secondary); text-decoration: none; font-size: 0.82rem; font-weight: 500;
+    color: var(--text-secondary); text-decoration: none; font-size: 0.82rem; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 0.4rem;
   }}
-  nav.pagenav a:hover {{ color: var(--series-1); }}
+  nav.pagenav a::before {{
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot, var(--series-1));
+  }}
+  nav.pagenav a:hover {{ color: var(--text-primary); }}
 
   .stat-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 2.2rem; }}
   .stat-tile {{
@@ -489,11 +552,29 @@ HTML_TEMPLATE = """<!doctype html>
 
   section.card {{
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    border-left: 3px solid var(--accent, var(--series-1));
     padding: 1.4rem 1.5rem 0.6rem; margin-bottom: 1.6rem; scroll-margin-top: 3.5rem;
   }}
-  h2 {{ font-size: 1.05rem; font-weight: 600; margin: 0 0 0.45rem; }}
+  h2 {{
+    font-size: 1.05rem; font-weight: 700; margin: 0 0 0.45rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }}
+  h2::before {{
+    content: ""; width: 10px; height: 10px; border-radius: 3px; flex: none;
+    background: var(--accent, var(--series-1));
+  }}
   .section-note {{ color: var(--text-secondary); font-size: 0.83rem; margin: 0 0 1rem; max-width: 85ch; line-height: 1.55; }}
   .section-note code {{ background: var(--series-1-wash); color: var(--series-1); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.85em; }}
+
+  .cat-badge {{
+    display: inline-block; padding: 0.2rem 0.6rem; border-radius: 7px;
+    font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+    background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone);
+  }}
+  .cat-1 {{ --tone: var(--cat-1); }} .cat-2 {{ --tone: var(--cat-2); }}
+  .cat-3 {{ --tone: var(--cat-3); }} .cat-4 {{ --tone: var(--cat-4); }}
+  .cat-5 {{ --tone: var(--cat-5); }} .cat-6 {{ --tone: var(--cat-6); }}
+  .cat-7 {{ --tone: var(--cat-7); }} .cat-8 {{ --tone: var(--cat-8); }}
 
   .table-scroll {{ overflow-x: auto; margin: 0 -0.1rem 1.2rem; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
@@ -528,8 +609,11 @@ HTML_TEMPLATE = """<!doctype html>
 <div class="viz-root">
 <div class="wrap">
 <header class="hero">
-<h1>dgx_spark_benchy leaderboard</h1>
-<p class="byline">by the Nokast community</p>
+<div class="brand-row">
+  <span class="logo-mark">{logo_svg}</span>
+  <h1 class="wordmark">dgx_spark_benchy</h1>
+</div>
+<p class="byline">leaderboard · by the Nokast community</p>
 <p class="subtitle">Real numbers from actually running each model on one NVIDIA DGX Spark
 (128GB unified memory) — not vendor benchmarks. Every row below sent real requests to a real
 server and measured what happened.</p>
@@ -537,12 +621,12 @@ server and measured what happened.</p>
 </header>
 
 <nav class="pagenav">
-  <a href="#best-for">Best for...</a>
-  <a href="#overall">Overall quality</a>
-  <a href="#capacity">Concurrency</a>
-  <a href="#hermes">Hermes</a>
-  <a href="#performance">Performance</a>
-  <a href="#telemetry">Telemetry</a>
+  <a href="#best-for" style="--dot: var(--cat-1)">Best for...</a>
+  <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
+  <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
+  <a href="#hermes" style="--dot: var(--cat-7)">Hermes</a>
+  <a href="#performance" style="--dot: var(--cat-4)">Performance</a>
+  <a href="#telemetry" style="--dot: var(--cat-6)">Telemetry</a>
 </nav>
 
 <div class="stat-row">
@@ -563,7 +647,7 @@ server and measured what happened.</p>
   </div>
 </div>
 
-<section class="card" id="best-for">
+<section class="card" id="best-for" style="--accent: var(--cat-1)">
 <h2>Best model for...</h2>
 <p class="section-note">Different from the sections below on purpose — each row here picks a winner
 for one specific thing you might care about, straight from the same raw measurements, instead of
@@ -579,7 +663,7 @@ rank modestly below, or vice versa.</p>
 </div>
 </section>
 
-<section class="card" id="overall">
+<section class="card" id="overall" style="--accent: var(--cat-3)">
 <h2>Overall quality ranking</h2>
 <p class="section-note">General-purpose accuracy across 22 graded tasks (tool use, coding, safety,
 instruction-following, and more). LocalScore is one 0-100 number combining how often the model got
@@ -599,7 +683,7 @@ different 0-100 number from Hermes Score below — see that section for what tha
 </div>
 </section>
 
-<section class="card" id="capacity">
+<section class="card" id="capacity" style="--accent: var(--cat-2)">
 <h2>How many people can use it at once</h2>
 <p class="section-note">The peak number of simultaneous requests of that traffic type this box was
 actually tested against — <code>orchestrator</code> is multi-step tool-chain traffic (the shape an
@@ -619,7 +703,7 @@ is casual back-and-forth conversation. All three are swept over the same concurr
 </div>
 </section>
 
-<section class="card" id="hermes">
+<section class="card" id="hermes" style="--accent: var(--cat-7)">
 <h2>Hermes Benchmark — best model for a personal-agent harness</h2>
 <p class="section-note">One 0-100 number for "how good would this model be behind a Hermes-style
 personal agent": 50% how well it actually completes real agent tasks (tool use, web search,
@@ -639,7 +723,7 @@ quickly it starts responding.</p>
 <p class="section-note">{hermes_callout}</p>
 </section>
 
-<section class="card" id="performance">
+<section class="card" id="performance" style="--accent: var(--cat-4)">
 <h2>Detailed inference performance</h2>
 <p class="section-note">Best-case single-stream timing at the smallest context tested, the
 largest context that actually returned a real answer, and the GPU memory budget each model was
@@ -659,7 +743,7 @@ how fast it reads the prompt before answering.</p>
 </div>
 </section>
 
-<section class="card" id="telemetry">
+<section class="card" id="telemetry" style="--accent: var(--cat-6)">
 <h2>Machine telemetry</h2>
 <p class="section-note">Real GPU behavior sampled every 5s for the duration of each model's
 benchmark run (not the box's own hermes-vllm production traffic) — how hot, how loaded, and how
@@ -712,11 +796,12 @@ def render_html(entries, csv_name):
     ranked = _rank_entries(entries)
 
     best_for_rows = []
-    for title, desc, eligible, sort_key, metric_key, fmt_str in CATEGORIES:
+    for cat_i, (title, desc, eligible, sort_key, metric_key, fmt_str) in enumerate(CATEGORIES):
         winner = best_for_category(entries, (title, desc, eligible, sort_key, metric_key, fmt_str))
+        badge = _cat_badge(cat_i, title)
         if not winner:
             best_for_rows.append(
-                f"<tr><td><b>{html.escape(title)}</b></td>"
+                f"<tr><td>{badge}</td>"
                 f"<td><span class=\"na\">no qualifying model yet</span></td>"
                 f"<td class=\"wrap\">{html.escape(desc)}</td><td><span class=\"na\">—</span></td></tr>"
             )
@@ -724,7 +809,7 @@ def render_html(entries, csv_name):
         size = f"{winner['size_b']:.0f}B" if winner.get("size_b") else '<span class="na">—</span>'
         metric_val = fmt_str.format(sort_key(winner))
         best_for_rows.append(
-            f"<tr><td><b>{html.escape(title)}</b></td>"
+            f"<tr><td>{badge}</td>"
             f"<td class=\"model\">{html.escape(winner['model'])} "
             f"<span class=\"score\">({html.escape(metric_val)})</span></td>"
             f"<td class=\"wrap\">{html.escape(desc)}</td><td>{size}</td></tr>"
@@ -839,6 +924,7 @@ def render_html(entries, csv_name):
     top_hermes = hermes_ranked[0] if hermes_ranked else None
 
     return HTML_TEMPLATE.format(
+        logo_svg=_load_logo_inline(),
         csv_name=html.escape(csv_name), n=len(entries),
         stat_local_score=fmt(top_local["localscore"]) if top_local else "—",
         stat_local_model=html.escape(top_local["model"]) if top_local else "no complete runs yet",
