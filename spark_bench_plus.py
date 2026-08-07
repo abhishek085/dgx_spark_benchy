@@ -177,12 +177,16 @@ def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools
     # nonsense (millions/billions of tok/s). Below a sane floor, fall back to whole-response
     # tok/s instead of pretending the post-TTFT window is a meaningful decode measurement.
     decode_window = total - (ttft or total)
+    # decode_tps and tpot_ms should be exact reciprocals of each other (TPOT is documented as
+    # "the inverse of decode speed") -- both now divide by max(comp-1, 1): the first output
+    # token was already accounted for at TTFT, so only the remaining (comp-1) tokens actually
+    # arrived during decode_window/total.
     if decode_window < 0.25:
-        decode_tps = comp / total if total > 0 else 0.0
         tpot_ms = (total / max(comp - 1, 1)) * 1000 if comp > 1 else 0.0
+        decode_tps = max(comp - 1, 1) / total if total > 0 else 0.0
     else:
-        decode_tps = comp / decode_window if comp else 0.0
         tpot_ms = (decode_window / max(comp - 1, 1)) * 1000 if comp > 1 else 0.0
+        decode_tps = max(comp - 1, 1) / decode_window if comp else 0.0
     return {"error": None, "ttft": ttft if ttft is not None else total, "total": total,
             "text": text, "tool_calls": _merge_tool_calls(tool_frags),
             "prompt_tokens": ptoks, "completion_tokens": comp,
@@ -516,6 +520,7 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
     print(f"\n=== profile={profile_name} gpu_util={gpu_util} ===")
     baseline_acc = None
     ceiling = None
+    first_row = None
     last_row = None
     for n in concurrency_levels:
         t0 = time.perf_counter()
@@ -557,13 +562,15 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         print(f"  conc={n:<4} acc={mean_acc:.2f} err={error_rate:.0%} "
               f"msgs/min={msgs_per_min:.1f} ttft_p50={_pct(ttfts,50):.0f}ms{flag}")
         last_row = (n, mean_acc, error_rate, msgs_per_min, _pct(ttfts, 50))
+        if first_row is None:
+            first_row = last_row
         if breaking:
             break
 
     ctx.add(gpu_util, profile_name, ceiling or concurrency_levels[-1], "capacity_ceiling",
              ceiling or -1, "concurrency",
              notes="max sustainable concurrency; -1 = not reached in sweep")
-    return last_row, ceiling
+    return first_row, last_row, ceiling
 
 def _parse_concurrency(spec, safety_cap=256):
     """'auto' escalates 1,2,4,8,... (doubling) until the safety cap — so the sweep in
@@ -592,9 +599,9 @@ def run_capacity(ctx, args):
         else:
             print(f"[vllm] --skip-restart: assuming endpoint already at gpu_util={gpu_util}")
         for name, tasks in profiles.items():
-            last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, gpu_util, name,
-                                                     tasks, concurrency_levels, args.max_tokens,
-                                                     args.timeout)
+            first_row, last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, gpu_util, name,
+                                                                tasks, concurrency_levels, args.max_tokens,
+                                                                args.timeout)
             all_results[(gpu_util, name)] = (last_row, ceiling)
     if not args.skip_restart:
         mgr.stop()
@@ -644,13 +651,26 @@ def run_hermes(ctx, args):
 
     concurrency_levels = _parse_concurrency(args.concurrency, args.max_concurrency)
     ctx.mdln("## Capacity sweep (hermes task shape)\n")
-    last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, args.gpu_util, "hermes",
-                                             tasks, concurrency_levels, args.max_tokens, args.timeout)
+    first_row, last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, args.gpu_util, "hermes",
+                                                        tasks, concurrency_levels, args.max_tokens, args.timeout)
     n, acc, err, mpm, ttft50 = last_row if last_row else (0, 0.0, 1.0, 0.0, 0.0)
     ceiling_val = ceiling or concurrency_levels[-1]
 
+    # Confirmed directly: using last_row's TTFT here measured "how fast does it respond at
+    # whatever concurrency the sweep happened to stop at" -- for a model with a HIGH ceiling
+    # (target_ceiling=16 easily cleared, sweep keeps escalating up to the 256 safety cap before
+    # stopping), that's TTFT under 256-way concurrent load, not normal single-user use. Real
+    # example: nvidia/Gemma-4-26B-A4B-NVFP4 measured ttft_p50=70ms at n=1 but 4419ms at n=256 --
+    # a 63x difference -- and the old formula scored its Responsiveness at 33.9/100 using the
+    # 4419ms figure, when what a user actually experiences (their own request, not sharing the
+    # box with 255 others) is the 70ms figure. Higher-capacity models were being penalized MORE
+    # on responsiveness precisely because they didn't break early and got swept further. Use
+    # first_row's TTFT (the lowest concurrency tested, i.e. baseline single-user latency) instead
+    # -- capacity_norm already separately rewards/measures how far it scales.
+    ttft_baseline = first_row[4] if first_row else ttft50
     capacity_norm = min(100.0, (ceiling_val / args.target_ceiling) * 100.0)
-    responsiveness_norm = 100.0 if ttft50 <= 0 else max(0.0, min(100.0, (args.target_ttft_ms / ttft50) * 100.0))
+    responsiveness_norm = (100.0 if ttft_baseline <= 0 else
+                            max(0.0, min(100.0, (args.target_ttft_ms / ttft_baseline) * 100.0)))
     hermes_score = 0.5 * quality + 0.3 * capacity_norm + 0.2 * responsiveness_norm
 
     ctx.add(args.gpu_util, "hermes", ceiling_val, "quality", round(quality, 1), "score0-100")
@@ -663,8 +683,8 @@ def run_hermes(ctx, args):
     ctx.mdln("|---|---:|---:|")
     ctx.mdln(f"| Task quality | {quality:.1f} | 50% |")
     ctx.mdln(f"| Capacity (ceiling={ceiling_val}, target={args.target_ceiling}) | {capacity_norm:.1f} | 30% |")
-    ctx.mdln(f"| Responsiveness (TTFT p50={ttft50:.0f}ms, target={args.target_ttft_ms:.0f}ms) | "
-              f"{responsiveness_norm:.1f} | 20% |")
+    ctx.mdln(f"| Responsiveness (baseline TTFT p50={ttft_baseline:.0f}ms @ n={concurrency_levels[0]}, "
+              f"target={args.target_ttft_ms:.0f}ms) | {responsiveness_norm:.1f} | 20% |")
     ctx.mdln()
 
     print(f"\n=== Hermes Score {hermes_score:.1f}/100 "

@@ -123,10 +123,23 @@ CODING_AGENT_TASKS = [
         "pairs into sorted non-overlapping intervals, handling empty input. Output ONLY one python "
         "code block, no explanation."}]},
     {"id": "code_lru_cache", "tools": None,
+     # Confirmed directly: the previous version of this check only looked at tuple index [2]
+     # (get(1)==1, true for almost any cache including one with no eviction at all) and never
+     # actually inspected index [4] (get(2)==-1, the real LRU-eviction assertion) -- a plain
+     # unbounded dict with zero capacity enforcement passed with full marks. `all(...)` over
+     # every step's own boolean now verifies both that get/put work AND that capacity=2 actually
+     # evicts the least-recently-used key (2, since 1 was touched by get(1) right before the
+     # 3rd put) rather than some other key.
      "grader": lambda t, tc: _exec_check(
          t, "LRUCache",
-         lambda cls: (lambda c: (c.put(1, 1), c.put(2, 2), c.get(1) == 1, c.put(3, 3),
-                                  c.get(2) == -1))(cls(2))[2] and True),
+         lambda cls: (lambda c: all([
+             c.put(1, 1) or True,
+             c.put(2, 2) or True,
+             c.get(1) == 1,
+             c.put(3, 3) or True,
+             c.get(2) == -1,
+             c.get(3) == 3,
+         ]))(cls(2))),
      "messages": [{"role": "user", "content":
         "Implement a class LRUCache(capacity) with get(key)->value-or--1 and put(key,value) methods, "
         "O(1) average time. Output ONLY one python code block."}]},

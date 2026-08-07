@@ -41,6 +41,8 @@ optional command for that (`interconnect`) and it's the only piece that doesn't 
 
 **Keywords:** NVIDIA DGX Spark benchmark, GB10 benchmark, LLM inference benchmark, local LLM benchmark, agent benchmark, tool-calling benchmark, concurrency benchmark, GPTQ quantization benchmark, FP4 benchmark, GGUF benchmark, local AI benchmark, personal AI agent benchmark, model comparison, inference speed, TTFT, decode speed, vLLM benchmark, llama.cpp benchmark
 
+👉 **[Live leaderboard](https://abhishek085.github.io/dgx_spark_benchy/)** — same page, hosted via
+GitHub Pages, no cloning required.
 👉 **[results/LEADERBOARD.html](results/LEADERBOARD.html)** — the actual numbers, one row per
 model, plain-language columns.
 👉 **[results/MODEL_WIKI.md](results/MODEL_WIKI.md)** — which models are worth trying, whether
@@ -70,14 +72,20 @@ one-row-per-model view above.
 See **[METHODOLOGY.md](METHODOLOGY.md)** for exactly what each command sends and measures, with
 real example output.
 
-## Quickstart
+## Benchmark your own model
+
+Works against any OpenAI-compatible `/v1/chat/completions` endpoint — vLLM, llama.cpp, SGLang,
+OpenRouter, your own fine-tune, whatever you're already serving. `spark_bench_plus.py` never
+starts a server for you by default (except the optional `--vllm-cmd`/`--skip-restart` path on
+`capacity`, below) — point it at something already running.
+
+### Full pass
 
 ```bash
 git clone https://github.com/abhishek085/dgx_spark_benchy.git
 cd dgx_spark_benchy
 # stdlib only — no pip install needed, just Python 3.10+
 
-# point at any OpenAI-compatible endpoint already serving a model
 ./spark_bench_plus.py speed --label my-model \
   --model your-model --endpoint http://localhost:8000/v1 \
   --contexts 4096,32768 --concurrency 1,4,16
@@ -94,12 +102,18 @@ cd dgx_spark_benchy
 ./model_wiki.py --write    # -> results/MODEL_WIKI.md
 ```
 
-Any OpenAI-compatible `/v1/chat/completions` endpoint works — vLLM, llama.cpp, SGLang,
-OpenRouter. `--skip-restart` on `capacity` assumes your server is already running; omit it and
-pass `--vllm-cmd` if you want that command to manage vLLM restarts across GPU-utilization levels
-itself (locally or over SSH via `--ssh-host`).
+`--skip-restart` on `capacity` assumes your server is already running; omit it and pass
+`--vllm-cmd` if you want that command to manage vLLM restarts across GPU-utilization levels itself
+(locally or over SSH via `--ssh-host`).
 
-## Fast screening for a new candidate model
+**If you're testing concurrency past a handful of requests, pass `--profiles-file`** (see
+"Workload profiles" below) instead of relying on the 3 built-in tasks per profile. With only 3
+tasks, `capacity`/`hermes` cycle through them as concurrency grows (`tasks[i % len(tasks)]`), so a
+harder task entering the mix at, say, concurrency=2 can look identical to "broke under load" —
+the ceiling ends up measuring task difficulty, not load. `generate_data.py`'s output
+(`profiles/generated.json`, ~30 tasks/profile) or your own `--profiles-file` avoids that.
+
+### Fast screening for a new candidate model
 
 If you're trying a lot of quants (NVFP4, AWQ, unsloth releases, your own fine-tunes) and just
 want a quick read before committing to a full multi-repeat eval:
@@ -154,6 +168,16 @@ Not copied from another project, and not scraped — two sources, both in this r
   checked into the repo so anyone cloning it gets the same larger task pool without needing to
   regenerate it (or own a model big enough to). Rerun `generate_data.py` yourself (with any model)
   if you want a different/fresh batch — see `METHODOLOGY.md`.
+
+## Publishing your leaderboard
+
+`results/LEADERBOARD.html` (built by `leaderboard.py --write`) and the root `index.html` (a
+one-line redirect into it) are both committed — not gitignored, unlike the raw CSV/run
+markdown/artifacts — specifically so GitHub Pages can serve them straight from the repo with no
+build step. To turn that on for your own fork: **Settings → Pages → Source: Deploy from a
+branch → Branch: `main`, folder `/ (root)` → Save.** GitHub gives you a
+`https://<you>.github.io/<repo>/` URL a minute or two later; every time you re-run
+`leaderboard.py --write` and push, the published page updates on the next Pages build.
 
 ## Repository structure
 

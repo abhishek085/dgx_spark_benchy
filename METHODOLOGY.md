@@ -140,6 +140,52 @@ against a live server on this exact box: `eval` → `capacity` → `hermes` → 
 at and whether it's one of the models NVIDIA/Hugging Face/Unsloth specifically recommend for this
 hardware.
 
+### Serving configuration — exactly what vLLM flags each model runs with
+
+Every model on the leaderboard is served at **`--gpu-memory-utilization 0.90`** — not higher.
+0.95 was tried first and vLLM's own startup check rejected it outright: this box's 128GB reports
+as 121.69GiB to CUDA, and ~6.3GiB of that is never free (OS/driver/desktop overhead, since this is
+unified memory, not a discrete GPU) even before vLLM starts — 115.39/121.69 = 0.948 is the
+measured hard ceiling on this exact box, so 0.95 missed it with zero margin. 0.90 leaves real
+headroom under that instead of grazing it. (For reference: the box's own personal-agent
+production server runs more conservatively still, since it runs unattended 24/7 with other things
+potentially sharing the box — that's a separate, hand-tuned deployment, not what's measured here.)
+
+**No speculative decoding (MTP or otherwise) is used anywhere in the benchmark harness.** Every
+number on the leaderboard comes from a model served exactly as shown below — plain autoregressive
+decoding, nothing more exotic than chunked prefill and prefix caching. If you see MTP mentioned
+elsewhere for this box, that's a separate, hand-tuned production deployment being experimented
+with independently of this benchmark suite, not something reflected in any leaderboard number.
+
+The rest of each serve command is auto-detected per model (MoE-ness and native context window
+from `config.json`, a best-effort tool-call/reasoning parser from the repo name) rather than
+hand-tuned per model — see `build_serve_args` in the (private, gitignored) orchestration script
+for the exact detection logic. As actually run:
+
+| model | max-model-len | max-num-seqs | quantized MoE backend | tool/reasoning parser |
+|---|---:|---:|---|---|
+| nvidia/Qwen3.6-35B-A3B-NVFP4 | 262144 | 64 | marlin | qwen3 reasoning + qwen3_xml tool |
+| unsloth/Qwen3.6-35B-A3B-NVFP4 | 262144 | 64 | marlin | qwen3 reasoning + qwen3_xml tool |
+| nvidia/Qwen3.6-27B-NVFP4 | 262144 | 64 | — (dense) | qwen3 reasoning + qwen3_xml tool |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | 262144 | 64 | marlin | none detected |
+| nvidia/Gemma-4-31B-IT-NVFP4 | 262144 | 64 | — (dense) | gemma4 tool |
+| nvidia/Gemma-4-26B-A4B-NVFP4 | 262144 | 64 | marlin | gemma4 tool |
+| google/gemma-4-E4B-it | 131072 | 64 | — (dense) | gemma4 tool |
+| google/gemma-4-12B-it | 262144 | 64 | — (dense) | gemma4 tool |
+| poolside/Laguna-S-2.1-NVFP4 | 262144 | 16 (see note) | marlin | none detected |
+| LiquidAI/LFM2.5-2.6B | 131072 | 64 | — (dense) | none detected |
+
+`max-num-seqs` is capped lower (16) for models either confirmed too large for the generous
+default at startup, or too large/unquantized for CUDA graph capture to finish inside the startup
+timeout — this table reflects a fix made 2026-08-06: Laguna-S-2.1's repo name has no parseable
+parameter-count token, so it was originally mis-sized at max-num-seqs 64 (the small-model default)
+despite being a 117.6B-total/8.5B-active MoE model with ~93GB of NVFP4 weights on disk, and OOM'd
+during startup as a result. Every serve command also includes `--tensor-parallel-size 1
+--trust-remote-code --max-num-batched-tokens 16384 --enable-chunked-prefill
+--enable-prefix-caching`; Qwen-family models additionally get `--attention-backend flashinfer
+--kv-cache-dtype fp8 --load-format fastsafetensors` (confirmed-working combo for that family
+specifically — not applied elsewhere since it isn't confirmed safe for other architectures).
+
 Two more things get recorded per model run that aren't part of any single score:
 - **Load time** — how long from launching the server to it actually answering requests (weight
   loading + CUDA graph capture + KV cache setup). The real cold-start cost of switching models.

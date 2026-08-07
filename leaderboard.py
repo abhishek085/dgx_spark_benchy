@@ -340,6 +340,28 @@ CATEGORIES = [
      "Highest Hermes Score -- see the dedicated section below for the full breakdown.",
      lambda e: e.get("hermes_hermes_score") is not None,
      lambda e: e["hermes_hermes_score"], "hermes_hermes_score", "{:.0f}/100 Hermes Score"),
+    ("Best at agentic/autonomous planning",
+     "Highest score on the eval suite's autonomous_planning domain -- not told the exact steps, "
+     "just a goal and a toolbox; the pick for a harness that needs the model to figure out its "
+     "own plan, not just follow one.",
+     lambda e: e.get("domain_quality", {}).get("autonomous_planning") is not None,
+     lambda e: e["domain_quality"]["autonomous_planning"], "autonomous_planning",
+     "{:.0f}/100 planning quality"),
+    ("Most concurrent agent sessions",
+     "Highest orchestrator capacity ceiling -- the pick when you need to share one box across "
+     "the most simultaneous tool-chain agent sessions, not just serve one well.",
+     lambda e: e.get("ceilings", {}).get("orchestrator") is not None,
+     lambda e: e["ceilings"]["orchestrator"], "orchestrator_ceiling", "{:.0f} concurrent"),
+    ("Best for long documents",
+     "Highest score on the eval suite's long_context (needle-in-haystack) domain -- the pick "
+     "for summarizing or answering questions about long documents, not just short chats.",
+     lambda e: e.get("domain_quality", {}).get("long_context") is not None,
+     lambda e: e["domain_quality"]["long_context"], "long_context", "{:.0f}/100 recall"),
+    ("Best for structured/JSON output",
+     "Highest score on the eval suite's structured domain -- the pick for a harness that parses "
+     "the model's output programmatically and can't tolerate malformed JSON.",
+     lambda e: e.get("domain_quality", {}).get("structured") is not None,
+     lambda e: e["domain_quality"]["structured"], "structured", "{:.0f}/100 structured quality"),
 ]
 
 
