@@ -258,8 +258,12 @@ def render_overall(entries):
         "instruction-following, and more). `LocalScore` is one 0-100 number combining how often "
         "the model got the task right (Quality), how consistent it was across repeats "
         "(Reliability), how good its accuracy-per-token was (Efficiency), and how fast it started "
-        "responding (Responsiveness).*\n",
-        "| model | label | LocalScore | Quality | Reliability | Efficiency | Responsiveness | tokens/sec | last run |",
+        "responding (Responsiveness). `avg tok/s` is a blended average across every decode-speed "
+        "reading recorded for this model — short quick tasks and long-context runs together — so "
+        "it can land well below a model's best-case number; that peak (fastest single run) is what "
+        "the \"Fastest\" category in Best model for... and the \"Decode peak\" column further down "
+        "use instead.*\n",
+        "| model | label | LocalScore | Quality | Reliability | Efficiency | Responsiveness | avg tok/s | last run |",
         "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     ranked = sorted(entries, key=lambda e: (e["localscore"] is None, -(e["localscore"] or 0)))
@@ -737,12 +741,16 @@ here and rank modestly elsewhere, or vice versa.</p>
 instruction-following, and more). LocalScore is one 0-100 number combining how often the model got
 the task right (Quality), how consistent it was across repeats (Reliability), how good its
 accuracy-per-token was (Efficiency), and how fast it started responding (Responsiveness). A
-different 0-100 number from Hermes Score below — see that section for what that one means.</p>
+different 0-100 number from Hermes Score below — see that section for what that one means.
+<b>Avg tok/s</b> here is a blended average across every decode-speed reading recorded for this
+model (short quick tasks and long-context runs together), so it can land well below the model's
+best case — that peak number is what <a href="#best-for">Best model for → Fastest</a> and the
+<a href="#performance">Decode peak</a> column further down report instead.</p>
 <div class="table-scroll">
 <table>
 <thead><tr>
   <th>model</th><th>label</th><th>status</th><th>LocalScore</th><th>Quality</th><th>Reliability</th>
-  <th>Efficiency</th><th>Responsiveness</th><th>tokens/sec</th><th>last run</th>
+  <th>Efficiency</th><th>Responsiveness</th><th>avg&nbsp;tok/s</th><th>last run</th>
 </tr></thead>
 <tbody>
 {overall_rows}

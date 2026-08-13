@@ -323,12 +323,16 @@ here and rank modestly elsewhere, or vice versa.</p>
 instruction-following, and more). LocalScore is one 0-100 number combining how often the model got
 the task right (Quality), how consistent it was across repeats (Reliability), how good its
 accuracy-per-token was (Efficiency), and how fast it started responding (Responsiveness). A
-different 0-100 number from Hermes Score below — see that section for what that one means.</p>
+different 0-100 number from Hermes Score below — see that section for what that one means.
+<b>Avg tok/s</b> here is a blended average across every decode-speed reading recorded for this
+model (short quick tasks and long-context runs together), so it can land well below the model's
+best case — that peak number is what <a href="#best-for">Best model for → Fastest</a> and the
+<a href="#performance">Decode peak</a> column further down report instead.</p>
 <div class="table-scroll">
 <table>
 <thead><tr>
   <th>model</th><th>label</th><th>status</th><th>LocalScore</th><th>Quality</th><th>Reliability</th>
-  <th>Efficiency</th><th>Responsiveness</th><th>tokens/sec</th><th>last run</th>
+  <th>Efficiency</th><th>Responsiveness</th><th>avg&nbsp;tok/s</th><th>last run</th>
 </tr></thead>
 <tbody>
 <tr class="rank1"><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">71.8</span></td><td><span class="score">69.5</span></td><td><span class="score">100.0</span></td><td><span class="score">39.8</span></td><td><span class="score">87.6</span></td><td><span class="score">31.9</span></td><td>2026-08-07</td></tr>

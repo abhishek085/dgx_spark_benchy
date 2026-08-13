@@ -37,9 +37,9 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 
 ## Overall quality ranking
 
-*General-purpose accuracy across 22 graded tasks (tool use, coding, safety, instruction-following, and more). `LocalScore` is one 0-100 number combining how often the model got the task right (Quality), how consistent it was across repeats (Reliability), how good its accuracy-per-token was (Efficiency), and how fast it started responding (Responsiveness).*
+*General-purpose accuracy across 22 graded tasks (tool use, coding, safety, instruction-following, and more). `LocalScore` is one 0-100 number combining how often the model got the task right (Quality), how consistent it was across repeats (Reliability), how good its accuracy-per-token was (Efficiency), and how fast it started responding (Responsiveness). `avg tok/s` is a blended average across every decode-speed reading recorded for this model — short quick tasks and long-context runs together — so it can land well below a model's best-case number; that peak (fastest single run) is what the "Fastest" category in Best model for... and the "Decode peak" column further down use instead.*
 
-| model | label | LocalScore | Quality | Reliability | Efficiency | Responsiveness | tokens/sec | last run |
+| model | label | LocalScore | Quality | Reliability | Efficiency | Responsiveness | avg tok/s | last run |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 71.8 | 69.5 | 100.0 | 39.8 | 87.6 | 31.9 | 2026-08-07T06:43:16 |
 | nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 69.7 | 53.1 | 89.6 | 100.0 | 61.6 | 253.9 | 2026-08-13T03:33:25 |
