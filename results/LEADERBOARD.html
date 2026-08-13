@@ -141,9 +141,50 @@
   .compare-note {
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
     padding: 0.9rem 1.2rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55;
-    margin-bottom: 2.2rem;
+    margin-bottom: 1.2rem;
   }
   .compare-note b { color: var(--text-primary); }
+
+  details.glossary {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.8rem 1.2rem; margin-bottom: 2.2rem; font-size: 0.84rem; color: var(--text-secondary);
+  }
+  details.glossary summary {
+    cursor: pointer; font-weight: 700; color: var(--text-primary); list-style: none;
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0;
+  }
+  details.glossary summary::-webkit-details-marker { display: none; }
+  details.glossary summary::before {
+    content: "▸"; display: inline-block; transition: transform 0.15s; font-size: 0.75rem; color: var(--text-muted);
+  }
+  details.glossary[open] summary::before { transform: rotate(90deg); }
+  details.glossary .glossary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem 1.4rem;
+    margin: 0.9rem 0 0;
+  }
+  details.glossary dt { font-weight: 700; color: var(--text-primary); font-size: 0.8rem; margin: 0; }
+  details.glossary dd { margin: 0.2rem 0 0; line-height: 1.55; }
+  details.glossary .glossary-warn {
+    margin-top: 1rem; padding: 0.65rem 0.85rem; border-radius: 8px;
+    background: var(--warning-wash); color: var(--warning); line-height: 1.55;
+  }
+
+  .th-tip { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; cursor: help; }
+  .th-tip .tip-icon {
+    width: 13px; height: 13px; border-radius: 50%; background: var(--border); color: var(--text-muted);
+    font-size: 0.63rem; font-style: normal; font-weight: 700; text-transform: none; letter-spacing: normal;
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+  }
+  .th-tip .tip-text {
+    visibility: hidden; opacity: 0; position: absolute; bottom: 135%; right: 0; transform: translateY(2px);
+    background: var(--text-primary); color: var(--page); padding: 0.5rem 0.7rem; border-radius: 8px;
+    font-size: 0.72rem; font-weight: 400; text-transform: none; letter-spacing: normal; white-space: normal;
+    width: max-content; max-width: 220px; line-height: 1.45; transition: opacity 0.15s, visibility 0.15s;
+    z-index: 20; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  }
+  .th-tip:hover .tip-text, .th-tip:focus .tip-text, .th-tip:focus-within .tip-text {
+    visibility: visible; opacity: 1;
+  }
 
   .bestfor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem; }
   .bestfor-card {
@@ -293,10 +334,26 @@ server and measured what happened.</p>
 <div id="champions" style="scroll-margin-top: 3.5rem;">
 <div class="champion-grid">
 <div class="champion-card" style="--accent: var(--cat-3)"><p class="kicker"><span class="medal">🏆</span> No.1 overall quality (LocalScore)</p><p class="champ-model">nvidia/Gemma-4-26B-A4B-NVFP4</p><div class="champ-score-row"><span class="champ-score">71.8</span><span class="champ-score-label">/ 100</span></div><ul class="why-list"><li>70/100 quality across the 22-task graded eval</li><li>Strongest domain: instruction (100/100)</li><li>30 tok/s peak decode speed</li><li>Handles 32 concurrent agent/coding/chat sessions</li></ul></div>
-<div class="champion-card" style="--accent: var(--cat-7)"><p class="kicker"><span class="medal">🤖</span> No.1 for a personal-agent harness (Hermes Score)</p><p class="champ-model">nvidia/Gemma-4-26B-A4B-NVFP4</p><div class="champ-score-row"><span class="champ-score">85.1</span><span class="champ-score-label">/ 100</span></div><ul class="why-list"><li>70/100 on real agent tasks (tools, web search, memory)</li><li>Sustains 256 concurrent Hermes-shaped agent sessions</li><li>Starts responding quickly (low TTFT)</li><li>~26B parameters</li></ul></div>
+<div class="champion-card" style="--accent: var(--cat-7)"><p class="kicker"><span class="medal">🤖</span> No.1 for a personal-agent harness (Hermes Score)</p><p class="champ-model">nvidia/Gemma-4-26B-A4B-NVFP4</p><div class="champ-score-row"><span class="champ-score">85.1</span><span class="champ-score-label">/ 100</span></div><ul class="why-list"><li>70/100 on real agent tasks (tools, web search, memory)</li><li>Tested up to 256 concurrent Hermes-shaped agent sessions without breaking</li><li>Starts responding quickly (low TTFT)</li><li>~26B parameters</li></ul></div>
 </div>
 <p class="compare-note"><b>nvidia/Gemma-4-26B-A4B-NVFP4</b> leads both benchmarks outright right now — the standout pick on this box whether you care about general-purpose accuracy or agent-harness fitness.</p>
 </div>
+
+<details class="glossary">
+<summary>What do Quality / Reliability / Efficiency / Responsiveness actually mean?</summary>
+<dl class="glossary-grid">
+  <div><dt>LocalScore (Overall table)</dt><dd>One 0-100 number: 45% Quality + 15% Reliability + 20% Efficiency + 20% Responsiveness, all defined below.</dd></div>
+  <div><dt>Quality</dt><dd>Mean graded score across the 22-task eval suite (tool use, coding, safety, instructions, and more), repeated 3x per task.</dd></div>
+  <div><dt>Reliability</dt><dd>How consistent the score was across those repeats — 100 means zero variance, a lucky/unlucky single run isn't rewarded or punished.</dd></div>
+  <div><dt>Efficiency</dt><dd>Average decode speed during the eval run, scored against an 80 tok/s target (100 = at or above target, not "fastest wins everything").</dd></div>
+  <div><dt>Responsiveness (Overall table)</dt><dd>Median <b>total</b> reply time (first token through the full answer) across eval trials, scored against a 10-second cap — a model that "thinks" at length before answering is penalized here even if it starts fast.</dd></div>
+  <div><dt>Hermes Score</dt><dd>A separate 0-100 number for personal-agent-harness fitness: 50% Quality + 30% Capacity + 20% Responsiveness, defined below — not the same inputs as LocalScore.</dd></div>
+  <div><dt>Quality (Hermes table)</dt><dd>Mean score across a different, smaller 7-task hermes-shaped task set (tool chains, web search, remembering things across a conversation) — not the 22-task eval suite above.</dd></div>
+  <div><dt>Capacity (Hermes table)</dt><dd>How many concurrent hermes-shaped sessions it handled vs. a 16-session target — can mean "tested this far without breaking," not always a proven hard ceiling.</dd></div>
+  <div><dt>Responsiveness (Hermes table)</dt><dd>Baseline time-to-first-token only, at a single user (no concurrent load), scored against a 1.5-second target — deliberately not the same measurement as Overall table's Responsiveness.</dd></div>
+</dl>
+<p class="glossary-warn">⚠️ <b>Quality</b> and <b>Responsiveness</b> are reused column names with genuinely different definitions in the Overall table vs. the Hermes table — a model can score very differently on each. Hover the ⓘ on any column header below for a quick reminder.</p>
+</details>
 
 <section class="card" id="best-for" style="--accent: var(--cat-1)">
 <h2>Best model for...</h2>
@@ -331,8 +388,12 @@ best case — that peak number is what <a href="#best-for">Best model for → Fa
 <div class="table-scroll">
 <table>
 <thead><tr>
-  <th>model</th><th>label</th><th>status</th><th>LocalScore</th><th>Quality</th><th>Reliability</th>
-  <th>Efficiency</th><th>Responsiveness</th><th>avg&nbsp;tok/s</th><th>last run</th>
+  <th>model</th><th>label</th><th>status</th><th>LocalScore</th>
+  <th><span class="th-tip" tabindex="0">Quality<span class="tip-icon">i</span><span class="tip-text">Mean graded score across the 22-task eval suite. A different task set from the Hermes table's "Quality" below.</span></span></th>
+  <th><span class="th-tip" tabindex="0">Reliability<span class="tip-icon">i</span><span class="tip-text">How consistent the score was across 3 repeats — 100 = zero variance.</span></span></th>
+  <th><span class="th-tip" tabindex="0">Efficiency<span class="tip-icon">i</span><span class="tip-text">Average decode speed during the eval run, scored against an 80 tok/s target.</span></span></th>
+  <th><span class="th-tip" tabindex="0">Responsiveness<span class="tip-icon">i</span><span class="tip-text">Median TOTAL reply time (first token through the full answer) vs. a 10s cap. Not the same measurement as the Hermes table's "Responsiveness."</span></span></th>
+  <th>avg&nbsp;tok/s</th><th>last run</th>
 </tr></thead>
 <tbody>
 <tr class="rank1"><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">71.8</span></td><td><span class="score">69.5</span></td><td><span class="score">100.0</span></td><td><span class="score">39.8</span></td><td><span class="score">87.6</span></td><td><span class="score">31.9</span></td><td>2026-08-07</td></tr>
@@ -392,8 +453,11 @@ quickly it starts responding.</p>
 <div class="table-scroll">
 <table>
 <thead><tr>
-  <th>model</th><th>label</th><th>Hermes&nbsp;Score</th><th>Quality</th><th>Capacity</th>
-  <th>Responsiveness</th><th>approx size</th>
+  <th>model</th><th>label</th><th>Hermes&nbsp;Score</th>
+  <th><span class="th-tip" tabindex="0">Quality<span class="tip-icon">i</span><span class="tip-text">Mean score on a separate 7-task hermes-shaped task set (tool chains, web search, memory). Not the 22-task eval suite in the Overall table.</span></span></th>
+  <th><span class="th-tip" tabindex="0">Capacity<span class="tip-icon">i</span><span class="tip-text">Concurrent hermes-shaped sessions handled vs. a 16-session target. Can mean "tested this far without breaking," not always a proven ceiling.</span></span></th>
+  <th><span class="th-tip" tabindex="0">Responsiveness<span class="tip-icon">i</span><span class="tip-text">Baseline time-to-first-token only, single user, vs. a 1.5s target. Not the same measurement as the Overall table's "Responsiveness."</span></span></th>
+  <th>approx size</th>
 </tr></thead>
 <tbody>
 <tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="score">85.1</span></td><td><span class="score">70.2</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>26B</td></tr>
@@ -419,7 +483,10 @@ quickly it starts responding.</p>
 <p class="section-note">Best-case single-stream timing at the smallest context tested, the
 largest context that actually returned a real answer, and the GPU memory budget each model was
 served at. TTFT = time to first token, TPOT = time per output token (decode latency), prefill =
-how fast it reads the prompt before answering.</p>
+how fast it reads the prompt before answering. <b>Max document size</b> is the actual measured
+prompt token count of the largest successful run, not the round number passed to
+<code>--contexts</code> — different tokenizers turn the same target size into different real
+token counts, so this can land a bit above or below what was requested.</p>
 <div class="table-scroll">
 <table>
 <thead><tr>

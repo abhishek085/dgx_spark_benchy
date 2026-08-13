@@ -12,7 +12,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 
 **🤖 No.1 for a personal-agent harness:** nvidia/Gemma-4-26B-A4B-NVFP4 — Hermes Score 85.1/100
   - 70/100 on real agent tasks (tools, web search, memory)
-  - Sustains 256 concurrent Hermes-shaped agent sessions
+  - Tested up to 256 concurrent Hermes-shaped agent sessions without breaking
   - Starts responding quickly (low TTFT)
   - ~26B parameters
 
@@ -75,7 +75,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 
 ## Hermes Benchmark — best model for a personal-agent harness
 
-*One 0-100 number for "how good would this model be behind a Hermes-style personal agent": 50% how well it actually completes real agent tasks (tool use, web search, remembering things across a conversation), 30% how many concurrent sessions it sustains, 20% how quickly it starts responding.*
+*One 0-100 number for "how good would this model be behind a Hermes-style personal agent": 50% how well it actually completes real agent tasks (tool use, web search, remembering things across a conversation), 30% how many concurrent sessions it handles without breaking, 20% how quickly it starts responding. `Quality` here is a *different* 7-task set from the Overall table's 22-task `Quality` above, and `Responsiveness` here is baseline time-to-first-token only (not the Overall table's total-reply-time version) — see the glossary on the HTML leaderboard for the full breakdown.*
 
 | model | label | Hermes Score | Quality | Capacity | Responsiveness | approx size |
 |---|---|---:|---:|---:|---:|---:|
