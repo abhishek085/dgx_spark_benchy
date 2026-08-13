@@ -103,7 +103,7 @@
   }
   nav.pagenav a:hover { color: var(--text-primary); }
 
-  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 2.2rem; }
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 1.6rem; }
   .stat-tile {
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
     padding: 1rem 1.2rem;
@@ -111,6 +111,50 @@
   .stat-tile .label { color: var(--text-muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.4rem; }
   .stat-tile .value { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 0.15rem; }
   .stat-tile .sub { color: var(--text-secondary); font-size: 0.8rem; font-family: ui-monospace, monospace; }
+
+  .champion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .champion-card {
+    position: relative; overflow: hidden;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px;
+    padding: 1.4rem 1.5rem; border-top: 4px solid var(--accent, var(--series-1));
+  }
+  .champion-card .kicker {
+    display: flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent, var(--series-1)); margin: 0 0 0.6rem;
+  }
+  .champion-card .kicker .medal { font-size: 1rem; }
+  .champion-card .champ-model {
+    font-family: ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; line-height: 1.3;
+    color: var(--text-primary); margin: 0 0 0.65rem; word-break: break-word;
+  }
+  .champion-card .champ-score-row { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.9rem; }
+  .champion-card .champ-score { font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: var(--accent, var(--series-1)); }
+  .champion-card .champ-score-label { color: var(--text-muted); font-size: 0.82rem; }
+  .champion-card .why-list { list-style: none; margin: 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+  .champion-card .why-list li {
+    font-size: 0.83rem; color: var(--text-secondary); line-height: 1.4;
+    padding-left: 1.1rem; position: relative;
+  }
+  .champion-card .why-list li::before {
+    content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 700;
+  }
+  .compare-note {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.9rem 1.2rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55;
+    margin-bottom: 2.2rem;
+  }
+  .compare-note b { color: var(--text-primary); }
+
+  .bestfor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem; }
+  .bestfor-card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.1rem; border-left: 3px solid var(--tone, var(--series-1));
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .bestfor-card .bf-title { font-size: 0.78rem; font-weight: 700; color: var(--tone, var(--series-1)); line-height: 1.3; }
+  .bestfor-card .bf-winner { font-family: ui-monospace, monospace; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }
+  .bestfor-card .bf-metric { font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .bestfor-card .bf-desc { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5; }
 
   section.card {
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
@@ -225,10 +269,11 @@
 <p class="subtitle">Real numbers from actually running each model on one NVIDIA DGX Spark
 (128GB unified memory) — not vendor benchmarks. Every row below sent real requests to a real
 server and measured what happened.</p>
-<p class="meta">generated from results/spark_bench_plus.csv · 10 model(s) benchmarked · sorted by completeness, then score, then most-recently tested</p>
+<p class="meta">generated from results/spark_bench_plus.csv · 12 model(s) benchmarked · sorted by completeness, then score, then most-recently tested</p>
 </header>
 
 <nav class="pagenav">
+  <a href="#champions" style="--dot: var(--cat-3)">No.1 picks</a>
   <a href="#best-for" style="--dot: var(--cat-1)">Best for...</a>
   <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
   <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
@@ -240,42 +285,35 @@ server and measured what happened.</p>
 <div class="stat-row">
   <div class="stat-tile">
     <p class="label">Models benchmarked</p>
-    <p class="value">10</p>
+    <p class="value">12</p>
     <p class="sub">on one GB10 box</p>
   </div>
-  <div class="stat-tile">
-    <p class="label">Top LocalScore</p>
-    <p class="value">71.8</p>
-    <p class="sub">nvidia/Gemma-4-26B-A4B-NVFP4</p>
-  </div>
-  <div class="stat-tile">
-    <p class="label">Top Hermes Score</p>
-    <p class="value">85.1</p>
-    <p class="sub">nvidia/Gemma-4-26B-A4B-NVFP4</p>
-  </div>
+</div>
+
+<div id="champions" style="scroll-margin-top: 3.5rem;">
+<div class="champion-grid">
+<div class="champion-card" style="--accent: var(--cat-3)"><p class="kicker"><span class="medal">🏆</span> No.1 overall quality (LocalScore)</p><p class="champ-model">nvidia/Gemma-4-26B-A4B-NVFP4</p><div class="champ-score-row"><span class="champ-score">71.8</span><span class="champ-score-label">/ 100</span></div><ul class="why-list"><li>70/100 quality across the 22-task graded eval</li><li>Strongest domain: instruction (100/100)</li><li>30 tok/s peak decode speed</li><li>Handles 32 concurrent agent/coding/chat sessions</li></ul></div>
+<div class="champion-card" style="--accent: var(--cat-7)"><p class="kicker"><span class="medal">🤖</span> No.1 for a personal-agent harness (Hermes Score)</p><p class="champ-model">nvidia/Gemma-4-26B-A4B-NVFP4</p><div class="champ-score-row"><span class="champ-score">85.1</span><span class="champ-score-label">/ 100</span></div><ul class="why-list"><li>70/100 on real agent tasks (tools, web search, memory)</li><li>Sustains 256 concurrent Hermes-shaped agent sessions</li><li>Starts responding quickly (low TTFT)</li><li>~26B parameters</li></ul></div>
+</div>
+<p class="compare-note"><b>nvidia/Gemma-4-26B-A4B-NVFP4</b> leads both benchmarks outright right now — the standout pick on this box whether you care about general-purpose accuracy or agent-harness fitness.</p>
 </div>
 
 <section class="card" id="best-for" style="--accent: var(--cat-1)">
 <h2>Best model for...</h2>
-<p class="section-note">Different from the sections below on purpose — each row here picks a winner
-for one specific thing you might care about, straight from the same raw measurements, instead of
-one composite number trying to represent everything at once. A model can win a category here and
-rank modestly below, or vice versa.</p>
-<div class="table-scroll">
-<table>
-<thead><tr><th>best for...</th><th>winner</th><th>why</th><th>size</th></tr></thead>
-<tbody>
-<tr><td><span class="cat-badge cat-1">Fastest (with real answers, not just fast garbage)</span></td><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4 <span class="score">(60 tok/s)</span></td><td class="wrap">Highest peak decode speed among models that still cleared a basic quality bar (Quality ≥ 50/100) -- the pick when speed is what you care about most, as long as it&#x27;s not getting things wrong to get there.</td><td>35B</td></tr>
-<tr><td><span class="cat-badge cat-2">Most accurate (that isn&#x27;t painfully slow)</span></td><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4 <span class="score">(70/100 quality)</span></td><td class="wrap">Highest Quality score among models still doing at least 20 tokens/sec -- the pick when correctness matters most and you just need it to not crawl.</td><td>26B</td></tr>
-<tr><td><span class="cat-badge cat-3">Best at coding</span></td><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4 <span class="score">(100% coding accuracy)</span></td><td class="wrap">Highest code-generation accuracy (exec-verified against test cases), speed not considered at all -- the pick for a coding assistant specifically.</td><td>35B</td></tr>
-<tr><td><span class="cat-badge cat-4">Best at tool calling</span></td><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4 <span class="score">(91/100 tool-use quality)</span></td><td class="wrap">Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions.</td><td>35B</td></tr>
-<tr><td><span class="cat-badge cat-5">Best for a Hermes-style personal agent</span></td><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4 <span class="score">(85/100 Hermes Score)</span></td><td class="wrap">Highest Hermes Score -- see the dedicated section below for the full breakdown.</td><td>26B</td></tr>
-<tr><td><span class="cat-badge cat-6">Best at agentic/autonomous planning</span></td><td class="model">nvidia/Gemma-4-31B-IT-NVFP4 <span class="score">(55/100 planning quality)</span></td><td class="wrap">Highest score on the eval suite&#x27;s autonomous_planning domain -- not told the exact steps, just a goal and a toolbox; the pick for a harness that needs the model to figure out its own plan, not just follow one.</td><td>31B</td></tr>
-<tr><td><span class="cat-badge cat-7">Most concurrent agent sessions</span></td><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4 <span class="score">(32 concurrent)</span></td><td class="wrap">Highest orchestrator capacity ceiling -- the pick when you need to share one box across the most simultaneous tool-chain agent sessions, not just serve one well.</td><td>35B</td></tr>
-<tr><td><span class="cat-badge cat-8">Best for long documents</span></td><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4 <span class="score">(100/100 recall)</span></td><td class="wrap">Highest score on the eval suite&#x27;s long_context (needle-in-haystack) domain -- the pick for summarizing or answering questions about long documents, not just short chats.</td><td>35B</td></tr>
-<tr><td><span class="cat-badge cat-1">Best for structured/JSON output</span></td><td class="model">nvidia/Gemma-4-31B-IT-NVFP4 <span class="score">(100/100 structured quality)</span></td><td class="wrap">Highest score on the eval suite&#x27;s structured domain -- the pick for a harness that parses the model&#x27;s output programmatically and can&#x27;t tolerate malformed JSON.</td><td>31B</td></tr>
-</tbody>
-</table>
+<p class="section-note">Different from the No.1 picks above on purpose — each card here picks a
+winner for one specific thing you might care about, straight from the same raw measurements,
+instead of one composite number trying to represent everything at once. A model can win a category
+here and rank modestly elsewhere, or vice versa.</p>
+<div class="bestfor-grid">
+<div class="bestfor-card" style="--tone: var(--cat-1)"><p class="bf-title">Fastest (with real answers, not just fast garbage)</p><p class="bf-winner">muse-glimmer-30b-nvfp4</p><p class="bf-metric">210 tok/s · 30B</p><p class="bf-desc">Highest peak decode speed among models that still cleared a basic quality bar (Quality ≥ 50/100) -- the pick when speed is what you care about most, as long as it&#x27;s not getting things wrong to get there.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-2)"><p class="bf-title">Most accurate (that isn&#x27;t painfully slow)</p><p class="bf-winner">nvidia/Gemma-4-26B-A4B-NVFP4</p><p class="bf-metric">70/100 quality · 26B</p><p class="bf-desc">Highest Quality score among models still doing at least 20 tokens/sec -- the pick when correctness matters most and you just need it to not crawl.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-3)"><p class="bf-title">Best at coding</p><p class="bf-winner">nvidia/Qwen3.6-35B-A3B-NVFP4</p><p class="bf-metric">100% coding accuracy · 35B</p><p class="bf-desc">Highest code-generation accuracy (exec-verified against test cases), speed not considered at all -- the pick for a coding assistant specifically.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-4)"><p class="bf-title">Best at tool calling</p><p class="bf-winner">nvidia/Qwen3.6-35B-A3B-NVFP4</p><p class="bf-metric">91/100 tool-use quality · 35B</p><p class="bf-desc">Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-5)"><p class="bf-title">Best for a Hermes-style personal agent</p><p class="bf-winner">nvidia/Gemma-4-26B-A4B-NVFP4</p><p class="bf-metric">85/100 Hermes Score · 26B</p><p class="bf-desc">Highest Hermes Score -- see the dedicated section below for the full breakdown.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-6)"><p class="bf-title">Best at agentic/autonomous planning</p><p class="bf-winner">nvidia/Gemma-4-31B-IT-NVFP4</p><p class="bf-metric">55/100 planning quality · 31B</p><p class="bf-desc">Highest score on the eval suite&#x27;s autonomous_planning domain -- not told the exact steps, just a goal and a toolbox; the pick for a harness that needs the model to figure out its own plan, not just follow one.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-7)"><p class="bf-title">Most concurrent agent sessions</p><p class="bf-winner">nvidia/Qwen3.6-35B-A3B-NVFP4</p><p class="bf-metric">32 concurrent · 35B</p><p class="bf-desc">Highest orchestrator capacity ceiling -- the pick when you need to share one box across the most simultaneous tool-chain agent sessions, not just serve one well.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-8)"><p class="bf-title">Best for long documents</p><p class="bf-winner">nvidia/Qwen3.6-35B-A3B-NVFP4</p><p class="bf-metric">100/100 recall · 35B</p><p class="bf-desc">Highest score on the eval suite&#x27;s long_context (needle-in-haystack) domain -- the pick for summarizing or answering questions about long documents, not just short chats.</p></div>
+<div class="bestfor-card" style="--tone: var(--cat-1)"><p class="bf-title">Best for structured/JSON output</p><p class="bf-winner">nvidia/Gemma-4-31B-IT-NVFP4</p><p class="bf-metric">100/100 structured quality · 31B</p><p class="bf-desc">Highest score on the eval suite&#x27;s structured domain -- the pick for a harness that parses the model&#x27;s output programmatically and can&#x27;t tolerate malformed JSON.</p></div>
 </div>
 </section>
 
@@ -294,8 +332,10 @@ different 0-100 number from Hermes Score below — see that section for what tha
 </tr></thead>
 <tbody>
 <tr class="rank1"><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">71.8</span></td><td><span class="score">69.5</span></td><td><span class="score">100.0</span></td><td><span class="score">39.8</span></td><td><span class="score">87.6</span></td><td><span class="score">31.9</span></td><td>2026-08-07</td></tr>
+<tr><td class="model">nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">69.7</span></td><td><span class="score">53.1</span></td><td><span class="score">89.6</span></td><td><span class="score">100.0</span></td><td><span class="score">61.6</span></td><td><span class="score">253.9</span></td><td>2026-08-13</td></tr>
 <tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">63.6</span></td><td><span class="score">38.2</span></td><td><span class="score">90.8</span></td><td><span class="score">76.1</span></td><td><span class="score">87.9</span></td><td><span class="score">51.5</span></td><td>2026-08-07</td></tr>
 <tr><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4</td><td>nvidia-qwen36-35b-a3b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">62.7</span></td><td><span class="score">51.5</span></td><td><span class="score">87.1</span></td><td><span class="score">100.0</span></td><td><span class="score">32.2</span></td><td><span class="score">158.8</span></td><td>2026-08-07</td></tr>
+<tr><td class="model">muse-glimmer-30b-nvfp4</td><td>muse-glimmer-30b-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">62.6</span></td><td><span class="score">64.6</span></td><td><span class="score">90.1</span></td><td><span class="score">100.0</span></td><td><span class="score">0.0</span></td><td><span class="score">123.0</span></td><td>2026-08-13</td></tr>
 <tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td><span class="pill pill-good">complete</span></td><td><span class="score">62.4</span></td><td><span class="score">60.0</span></td><td><span class="score">100.0</span></td><td><span class="score">24.7</span></td><td><span class="score">77.5</span></td><td><span class="score">20.0</span></td><td>2026-08-07</td></tr>
 <tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">60.9</span></td><td><span class="score">53.3</span></td><td><span class="score">96.5</span></td><td><span class="score">21.8</span></td><td><span class="score">90.3</span></td><td><span class="score">14.0</span></td><td>2026-08-07</td></tr>
 <tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td><span class="pill pill-good">complete</span></td><td><span class="score">59.5</span></td><td><span class="score">73.8</span></td><td><span class="score">99.8</span></td><td><span class="score">10.2</span></td><td><span class="score">46.7</span></td><td><span class="score">7.6</span></td><td>2026-08-07</td></tr>
@@ -327,8 +367,10 @@ is casual back-and-forth conversation. All three are swept over the same concurr
 <tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4</td><td>32</td><td>32</td><td>32</td><td>✅</td></tr>
 <tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td>32</td><td>32</td><td>32</td><td>✅</td></tr>
 <tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td>32</td><td>32</td><td>32</td><td>✅</td></tr>
+<tr><td class="model">nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>32</td><td>32</td><td>32</td><td>✅</td></tr>
 <tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td>16</td><td>32</td><td>32</td><td>✅</td></tr>
 <tr><td class="model">google/gemma-4-12B-it</td><td>google-gemma-4-12b-it</td><td>16</td><td>32</td><td>32</td><td>✅</td></tr>
+<tr><td class="model">muse-glimmer-30b-nvfp4</td><td>muse-glimmer-30b-nvfp4</td><td>2</td><td>2</td><td>32</td><td>✅</td></tr>
 <tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td>1</td><td>4</td><td>32</td><td>❌</td></tr>
 <tr><td class="model">LiquidAI/LFM2.5-2.6B</td><td>liquidai-lfm25-26b</td><td>1</td><td>2</td><td>16</td><td>❌</td></tr>
 <tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td>1</td><td>32</td><td>16</td><td>❌</td></tr>
@@ -353,10 +395,12 @@ quickly it starts responding.</p>
 <tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="score">85.1</span></td><td><span class="score">70.2</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>26B</td></tr>
 <tr><td class="model">google/gemma-4-12B-it</td><td>google-gemma-4-12b-it</td><td><span class="score">83.6</span></td><td><span class="score">67.2</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>12B</td></tr>
 <tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td><span class="score">82.1</span></td><td><span class="score">64.1</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>31B</td></tr>
+<tr><td class="model">nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td><span class="score">81.7</span></td><td><span class="score">63.3</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>30B</td></tr>
 <tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td><span class="score">73.0</span></td><td><span class="score">46.0</span></td><td><span class="score">100.0</span></td><td><span class="score">100.0</span></td><td>4B</td></tr>
 <tr><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4</td><td>nvidia-qwen36-35b-a3b-nvfp4</td><td><span class="score">67.9</span></td><td><span class="score">64.6</span></td><td><span class="score">100.0</span></td><td><span class="score">27.8</span></td><td>35B</td></tr>
 <tr><td class="model">unsloth/Qwen3.6-35B-A3B-NVFP4</td><td>unsloth-qwen36-35b-a3b-nvfp4</td><td><span class="score">67.8</span></td><td><span class="score">64.6</span></td><td><span class="score">100.0</span></td><td><span class="score">27.2</span></td><td>35B</td></tr>
 <tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4</td><td><span class="score">67.0</span></td><td><span class="score">71.7</span></td><td><span class="score">100.0</span></td><td><span class="score">5.8</span></td><td>27B</td></tr>
+<tr><td class="model">muse-glimmer-30b-nvfp4</td><td>muse-glimmer-30b-nvfp4</td><td><span class="score">56.5</span></td><td><span class="score">49.0</span></td><td><span class="score">100.0</span></td><td><span class="score">9.9</span></td><td>30B</td></tr>
 <tr><td class="model">LiquidAI/LFM2.5-2.6B</td><td>liquidai-lfm25-26b</td><td><span class="score">44.8</span></td><td><span class="score">34.5</span></td><td><span class="score">25.0</span></td><td><span class="score">100.0</span></td><td>3B</td></tr>
 <tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td><span class="score">44.5</span></td><td><span class="score">33.9</span></td><td><span class="score">25.0</span></td><td><span class="score">100.0</span></td><td><span class="na">—</span></td></tr>
 <tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td><span class="score">44.1</span></td><td><span class="score">40.6</span></td><td><span class="score">12.5</span></td><td><span class="score">100.0</span></td><td>30B</td></tr>
@@ -383,10 +427,12 @@ how fast it reads the prompt before answering.</p>
 <tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td>0.90</td><td><span class="score">352s</span></td><td>129K tokens</td><td><span class="score">736</span></td><td><span class="score">5685</span></td><td><span class="score">30</span></td><td><span class="score">34</span></td></tr>
 <tr><td class="model">google/gemma-4-12B-it</td><td>google-gemma-4-12b-it</td><td>0.90</td><td><span class="score">272s</span></td><td>129K tokens</td><td><span class="score">1704</span></td><td><span class="score">2593</span></td><td><span class="score">8</span></td><td><span class="score">134</span></td></tr>
 <tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td>0.90</td><td><span class="score">715s</span></td><td>64K tokens</td><td><span class="score">2601</span></td><td><span class="score">1593</span></td><td><span class="score">7</span></td><td><span class="score">148</span></td></tr>
+<tr><td class="model">nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>0.85</td><td><span class="na">—</span></td><td>133K tokens</td><td><span class="score">2986</span></td><td><span class="score">6559</span></td><td><span class="score">85</span></td><td><span class="score">12</span></td></tr>
 <tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td>0.90</td><td><span class="score">302s</span></td><td>64K tokens</td><td><span class="score">633</span></td><td><span class="score">6540</span></td><td><span class="score">19</span></td><td><span class="score">54</span></td></tr>
 <tr><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4</td><td>nvidia-qwen36-35b-a3b-nvfp4</td><td>0.90</td><td><span class="score">251s</span></td><td>124K tokens</td><td><span class="score">4322</span></td><td><span class="score">4869</span></td><td><span class="score">60</span></td><td><span class="score">17</span></td></tr>
 <tr><td class="model">unsloth/Qwen3.6-35B-A3B-NVFP4</td><td>unsloth-qwen36-35b-a3b-nvfp4</td><td>0.90</td><td><span class="score">202s</span></td><td>124K tokens</td><td><span class="score">4436</span></td><td><span class="score">4540</span></td><td><span class="score">58</span></td><td><span class="score">17</span></td></tr>
 <tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4</td><td>0.90</td><td><span class="score">272s</span></td><td>124K tokens</td><td><span class="score">24645</span></td><td><span class="score">995</span></td><td><span class="score">10</span></td><td><span class="score">97</span></td></tr>
+<tr><td class="model">muse-glimmer-30b-nvfp4</td><td>muse-glimmer-30b-nvfp4</td><td>0.85</td><td><span class="na">—</span></td><td>120K tokens</td><td><span class="score">20536</span></td><td><span class="score">2346</span></td><td><span class="score">210</span></td><td><span class="score">5</span></td></tr>
 <tr><td class="model">LiquidAI/LFM2.5-2.6B</td><td>liquidai-lfm25-26b</td><td>0.90</td><td><span class="score">131s</span></td><td>66K tokens</td><td><span class="score">403</span></td><td><span class="score">15526</span></td><td><span class="score">33</span></td><td><span class="score">30</span></td></tr>
 <tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td>0.90</td><td><span class="score">885s</span></td><td>30K tokens</td><td><span class="score">1288</span></td><td><span class="score">4517</span></td><td><span class="score">17</span></td><td><span class="score">59</span></td></tr>
 <tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td>0.90</td><td><span class="score">262s</span></td><td>133K tokens</td><td><span class="score">622</span></td><td><span class="score">10091</span></td><td><span class="score">61</span></td><td><span class="score">17</span></td></tr>
@@ -411,10 +457,12 @@ Only present for runs after telemetry capture was added; older runs show —.</p
 <tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">94%</span></td><td><span class="na">—</span></td><td><span class="score">77°C</span></td><td><span class="score">70W</span></td></tr>
 <tr><td class="model">google/gemma-4-12B-it</td><td>google-gemma-4-12b-it</td><td><span class="score">96%</span></td><td><span class="score">96%</span></td><td><span class="na">—</span></td><td><span class="score">84°C</span></td><td><span class="score">86W</span></td></tr>
 <tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">96%</span></td><td><span class="na">—</span></td><td><span class="score">77°C</span></td><td><span class="score">79W</span></td></tr>
+<tr><td class="model">nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td></tr>
 <tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td><span class="score">96%</span></td><td><span class="score">95%</span></td><td><span class="na">—</span></td><td><span class="score">73°C</span></td><td><span class="score">74W</span></td></tr>
 <tr><td class="model">nvidia/Qwen3.6-35B-A3B-NVFP4</td><td>nvidia-qwen36-35b-a3b-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">95%</span></td><td><span class="na">—</span></td><td><span class="score">75°C</span></td><td><span class="score">82W</span></td></tr>
 <tr><td class="model">unsloth/Qwen3.6-35B-A3B-NVFP4</td><td>unsloth-qwen36-35b-a3b-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">96%</span></td><td><span class="na">—</span></td><td><span class="score">74°C</span></td><td><span class="score">78W</span></td></tr>
 <tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">96%</span></td><td><span class="na">—</span></td><td><span class="score">82°C</span></td><td><span class="score">91W</span></td></tr>
+<tr><td class="model">muse-glimmer-30b-nvfp4</td><td>muse-glimmer-30b-nvfp4</td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td><td><span class="na">—</span></td></tr>
 <tr><td class="model">LiquidAI/LFM2.5-2.6B</td><td>liquidai-lfm25-26b</td><td><span class="score">96%</span></td><td><span class="score">93%</span></td><td><span class="na">—</span></td><td><span class="score">77°C</span></td><td><span class="score">96W</span></td></tr>
 <tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">96%</span></td><td><span class="na">—</span></td><td><span class="score">76°C</span></td><td><span class="score">87W</span></td></tr>
 <tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td><span class="score">96%</span></td><td><span class="score">93%</span></td><td><span class="na">—</span></td><td><span class="score">81°C</span></td><td><span class="score">88W</span></td></tr>

@@ -51,6 +51,31 @@ test next.
 👉 **[METHODOLOGY.md](METHODOLOGY.md)** — exactly how every number is measured, with real example
 commands and output.
 
+## Latest results
+
+12 models benchmarked so far on this box. Right now:
+
+- **🏆 No.1 overall quality:** `nvidia/Gemma-4-26B-A4B-NVFP4` — LocalScore 71.8/100
+- **🤖 No.1 for a personal-agent harness:** `nvidia/Gemma-4-26B-A4B-NVFP4` — Hermes Score 85.1/100
+  (same model leads both right now)
+
+Most recently added: **`meta-models`'s Muse-Glimmer-30B** (as the `RedHatAI/Muse-Glimmer-30B-NVFP4`
+quant — no official NVFP4 release exists yet) and **`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`**
+(served with its DSpark speculative-decoding draft model). Headlines from that pair:
+
+- Nemotron-3.5-Lightning lands 2nd overall (LocalScore 69.7) and 4th on Hermes Score (81.7) — a
+  strong general-purpose agent model, and DSpark speculative decoding works cleanly on GB10 (~65-70%
+  draft acceptance).
+- Muse-Glimmer is the fastest raw decoder on the whole board (210 tok/s) but its verbose reasoning
+  channel hurts responsiveness and concurrency — worth reading the full writeup before picking it for
+  a latency-sensitive harness. Its DFlash speculative decoding currently crashes on GB10 (open
+  upstream bug, [vllm-project/vllm#51655](https://github.com/vllm-project/vllm/pull/51655)) so its
+  numbers are without speculative decoding.
+
+Full numbers, the "best model for X" breakdown, and the complete methodology are on the
+[live leaderboard](https://abhishek085.github.io/dgx_spark_benchy/) — this section is just a
+manually-updated highlight reel, not the source of truth.
+
 ## What's in the box
 
 | Command | What it measures |

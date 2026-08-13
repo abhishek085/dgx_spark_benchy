@@ -14,7 +14,7 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 
 - **Size / format:** 35B, NVFP4 (4-bit)
 - **Official recommendation status:** Third-party/self-published NVFP4 quants of Qwen's own model — not on NVIDIA's short list of DGX Spark reference models, but a strong MoE agentic-coding model in its own right.
-- **Best model for:** Fastest (with real answers, not just fast garbage); Best at coding; Best at tool calling; Most concurrent agent sessions; Best for long documents
+- **Best model for:** Best at coding; Best at tool calling; Most concurrent agent sessions; Best for long documents
 - **Strongest graded domains:** long_context (100/100), restraint (100/100), tool_use (91/100)
 - **LocalScore / Hermes Score:** 62.7 / 67.9
 - **Biggest document it handled:** 124K tokens
@@ -67,6 +67,31 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Load time:** 262s
 - **Under load:** peak 96% GPU utilization, 81°C, 88W
 - **Tool calling:** does not work reliably
+
+### muse-glimmer-30b-nvfp4
+
+- **Size / format:** 30B, NVFP4 (4-bit)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Best model for:** Fastest (with real answers, not just fast garbage)
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), safety (100/100)
+- **LocalScore / Hermes Score:** 62.6 / 56.5
+- **Biggest document it handled:** 120K tokens
+- **Best-case speed:** 210 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 256 concurrent sessions
+- **Tool calling:** works
+
+### nemotron-3.5-lightning-30b-a3b-nvfp4
+
+- **Size / format:** 30B, NVFP4 (4-bit)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), tool_use (89/100)
+- **LocalScore / Hermes Score:** 69.7 / 81.7
+- **Biggest document it handled:** 133K tokens
+- **Best-case speed:** 85 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 256 concurrent sessions
+- **Tool calling:** works
 
 ### nvidia/Qwen3.6-27B-NVFP4
 

@@ -404,6 +404,44 @@ def best_for_category(entries, spec):
     return max(candidates, key=sort_key)
 
 
+def render_champions(entries):
+    """No.1 overall (LocalScore) and No.1 agent-harness (Hermes Score) picks, with a plain-
+    language 'which one should I use' note -- markdown counterpart to the HTML champion cards."""
+    overall_ranked = sorted(entries, key=lambda e: (e["localscore"] is None, -(e["localscore"] or 0)))
+    hermes_entries = [e for e in entries if e.get("hermes_hermes_score") is not None]
+    hermes_ranked = sorted(hermes_entries, key=lambda e: -(e["hermes_hermes_score"] or 0))
+    top_local = overall_ranked[0] if overall_ranked and overall_ranked[0].get("localscore") is not None else None
+    top_hermes = hermes_ranked[0] if hermes_ranked else None
+
+    lines = ["## No.1 picks\n"]
+    if not top_local and not top_hermes:
+        lines.append("_Run a benchmark to see the No.1 picks here._\n")
+        return "\n".join(lines) + "\n"
+
+    if top_local:
+        lines.append(f"**🏆 No.1 overall quality:** {top_local['model']} — LocalScore {fmt(top_local['localscore'])}/100")
+        for b in _overall_highlights(top_local):
+            lines.append(f"  - {b}")
+    if top_hermes:
+        lines.append(f"\n**🤖 No.1 for a personal-agent harness:** {top_hermes['model']} — Hermes Score {fmt(top_hermes['hermes_hermes_score'])}/100")
+        for b in _hermes_highlights(top_hermes):
+            lines.append(f"  - {b}")
+
+    lines.append("")
+    if top_local and top_hermes and top_local["label"] == top_hermes["label"]:
+        lines.append(f"**{top_local['model']}** leads both benchmarks outright right now — the standout "
+                      f"pick on this box whether you care about general-purpose accuracy or agent-harness fitness.\n")
+    elif top_local and top_hermes:
+        lines.append(
+            f"**Which one should you use?** For the most broadly accurate model on general tasks "
+            f"(coding, instructions, safety, long documents), go with **{top_local['model']}**. For a "
+            f"personal-agent harness specifically — tool calls, memory across turns, serving many "
+            f"concurrent sessions — **{top_hermes['model']}** is the stronger pick; see the Hermes "
+            f"Benchmark section below for why.\n"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def render_best_for(entries):
     lines = [
         "## Best model for...\n",
@@ -534,7 +572,7 @@ HTML_TEMPLATE = """<!doctype html>
   }}
   nav.pagenav a:hover {{ color: var(--text-primary); }}
 
-  .stat-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 2.2rem; }}
+  .stat-row {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin-bottom: 1.6rem; }}
   .stat-tile {{
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
     padding: 1rem 1.2rem;
@@ -542,6 +580,50 @@ HTML_TEMPLATE = """<!doctype html>
   .stat-tile .label {{ color: var(--text-muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.4rem; }}
   .stat-tile .value {{ font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 0.15rem; }}
   .stat-tile .sub {{ color: var(--text-secondary); font-size: 0.8rem; font-family: ui-monospace, monospace; }}
+
+  .champion-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-bottom: 1rem; }}
+  .champion-card {{
+    position: relative; overflow: hidden;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px;
+    padding: 1.4rem 1.5rem; border-top: 4px solid var(--accent, var(--series-1));
+  }}
+  .champion-card .kicker {{
+    display: flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent, var(--series-1)); margin: 0 0 0.6rem;
+  }}
+  .champion-card .kicker .medal {{ font-size: 1rem; }}
+  .champion-card .champ-model {{
+    font-family: ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; line-height: 1.3;
+    color: var(--text-primary); margin: 0 0 0.65rem; word-break: break-word;
+  }}
+  .champion-card .champ-score-row {{ display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.9rem; }}
+  .champion-card .champ-score {{ font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; color: var(--accent, var(--series-1)); }}
+  .champion-card .champ-score-label {{ color: var(--text-muted); font-size: 0.82rem; }}
+  .champion-card .why-list {{ list-style: none; margin: 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }}
+  .champion-card .why-list li {{
+    font-size: 0.83rem; color: var(--text-secondary); line-height: 1.4;
+    padding-left: 1.1rem; position: relative;
+  }}
+  .champion-card .why-list li::before {{
+    content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 700;
+  }}
+  .compare-note {{
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.9rem 1.2rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55;
+    margin-bottom: 2.2rem;
+  }}
+  .compare-note b {{ color: var(--text-primary); }}
+
+  .bestfor-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem; }}
+  .bestfor-card {{
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.1rem; border-left: 3px solid var(--tone, var(--series-1));
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }}
+  .bestfor-card .bf-title {{ font-size: 0.78rem; font-weight: 700; color: var(--tone, var(--series-1)); line-height: 1.3; }}
+  .bestfor-card .bf-winner {{ font-family: ui-monospace, monospace; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }}
+  .bestfor-card .bf-metric {{ font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }}
+  .bestfor-card .bf-desc {{ font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5; }}
 
   section.card {{
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
@@ -614,6 +696,7 @@ server and measured what happened.</p>
 </header>
 
 <nav class="pagenav">
+  <a href="#champions" style="--dot: var(--cat-3)">No.1 picks</a>
   <a href="#best-for" style="--dot: var(--cat-1)">Best for...</a>
   <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
   <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
@@ -628,31 +711,23 @@ server and measured what happened.</p>
     <p class="value">{n}</p>
     <p class="sub">on one GB10 box</p>
   </div>
-  <div class="stat-tile">
-    <p class="label">Top LocalScore</p>
-    <p class="value">{stat_local_score}</p>
-    <p class="sub">{stat_local_model}</p>
-  </div>
-  <div class="stat-tile">
-    <p class="label">Top Hermes Score</p>
-    <p class="value">{stat_hermes_score}</p>
-    <p class="sub">{stat_hermes_model}</p>
-  </div>
+</div>
+
+<div id="champions" style="scroll-margin-top: 3.5rem;">
+<div class="champion-grid">
+{champion_cards}
+</div>
+<p class="compare-note">{compare_note}</p>
 </div>
 
 <section class="card" id="best-for" style="--accent: var(--cat-1)">
 <h2>Best model for...</h2>
-<p class="section-note">Different from the sections below on purpose — each row here picks a winner
-for one specific thing you might care about, straight from the same raw measurements, instead of
-one composite number trying to represent everything at once. A model can win a category here and
-rank modestly below, or vice versa.</p>
-<div class="table-scroll">
-<table>
-<thead><tr><th>best for...</th><th>winner</th><th>why</th><th>size</th></tr></thead>
-<tbody>
-{best_for_rows}
-</tbody>
-</table>
+<p class="section-note">Different from the No.1 picks above on purpose — each card here picks a
+winner for one specific thing you might care about, straight from the same raw measurements,
+instead of one composite number trying to represent everything at once. A model can win a category
+here and rank modestly elsewhere, or vice versa.</p>
+<div class="bestfor-grid">
+{best_for_cards}
 </div>
 </section>
 
@@ -785,27 +860,90 @@ def _rank_entries(entries):
     return ranked
 
 
+def _domain_highlight(e):
+    """Best-scoring eval domain for this entry, plain-language, or None if no domain data."""
+    dq = e.get("domain_quality") or {}
+    if not dq:
+        return None
+    name, val = max(dq.items(), key=lambda kv: kv[1])
+    return name.replace("_", " "), val
+
+
+def _overall_highlights(e):
+    bullets = []
+    if e.get("quality") is not None:
+        bullets.append(f"{e['quality']:.0f}/100 quality across the 22-task graded eval")
+    dom = _domain_highlight(e)
+    if dom:
+        bullets.append(f"Strongest domain: {dom[0]} ({dom[1]:.0f}/100)")
+    if e.get("peak_decode_tps") is not None:
+        bullets.append(f"{e['peak_decode_tps']:.0f} tok/s peak decode speed")
+    if e.get("max_concurrent") is not None:
+        bullets.append(f"Handles {e['max_concurrent']} concurrent agent/coding/chat sessions")
+    tc = e.get("tier3_pass", {}).get("tool_call")
+    if tc == 1.0:
+        bullets.append("Tool-calling confirmed working")
+    return bullets[:4]
+
+
+def _hermes_highlights(e):
+    bullets = []
+    if e.get("hermes_quality") is not None:
+        bullets.append(f"{e['hermes_quality']:.0f}/100 on real agent tasks (tools, web search, memory)")
+    ceiling = e.get("ceilings", {}).get("hermes")
+    if ceiling is not None:
+        bullets.append(f"Sustains {ceiling} concurrent Hermes-shaped agent sessions")
+    if (e.get("hermes_responsiveness_norm") or 0) >= 70:
+        bullets.append("Starts responding quickly (low TTFT)")
+    if e.get("size_b") is not None:
+        bullets.append(f"~{e['size_b']:.0f}B parameters")
+    return bullets[:4]
+
+
+def _champion_card(kicker_medal, kicker_label, accent_var, e, score, score_label, bullets):
+    if e is None:
+        return (
+            f'<div class="champion-card" style="--accent: var({accent_var})">'
+            f'<p class="kicker"><span class="medal">{kicker_medal}</span> {html.escape(kicker_label)}</p>'
+            f'<p class="champ-model"><span class="na">no qualifying runs yet</span></p>'
+            f'</div>'
+        )
+    bullets_html = "".join(f"<li>{html.escape(b)}</li>" for b in bullets) or (
+        '<li style="padding-left:0"><span class="na">no supporting detail recorded</span></li>')
+    return (
+        f'<div class="champion-card" style="--accent: var({accent_var})">'
+        f'<p class="kicker"><span class="medal">{kicker_medal}</span> {html.escape(kicker_label)}</p>'
+        f'<p class="champ-model">{html.escape(e["model"] or e["label"])}</p>'
+        f'<div class="champ-score-row"><span class="champ-score">{score}</span>'
+        f'<span class="champ-score-label">{html.escape(score_label)}</span></div>'
+        f'<ul class="why-list">{bullets_html}</ul>'
+        f'</div>'
+    )
+
+
 def render_html(entries, csv_name):
     ranked = _rank_entries(entries)
 
-    best_for_rows = []
+    best_for_cards = []
     for cat_i, (title, desc, eligible, sort_key, metric_key, fmt_str) in enumerate(CATEGORIES):
         winner = best_for_category(entries, (title, desc, eligible, sort_key, metric_key, fmt_str))
-        badge = _cat_badge(cat_i, title)
+        slot = (cat_i % len(CAT_COLORS)) + 1
         if not winner:
-            best_for_rows.append(
-                f"<tr><td>{badge}</td>"
-                f"<td><span class=\"na\">no qualifying model yet</span></td>"
-                f"<td class=\"wrap\">{html.escape(desc)}</td><td><span class=\"na\">—</span></td></tr>"
+            best_for_cards.append(
+                f'<div class="bestfor-card" style="--tone: var(--cat-{slot})">'
+                f'<p class="bf-title">{html.escape(title)}</p>'
+                f'<p class="bf-winner"><span class="na">no qualifying model yet</span></p>'
+                f'<p class="bf-desc">{html.escape(desc)}</p></div>'
             )
             continue
-        size = f"{winner['size_b']:.0f}B" if winner.get("size_b") else '<span class="na">—</span>'
+        size = f"{winner['size_b']:.0f}B" if winner.get("size_b") else "—"
         metric_val = fmt_str.format(sort_key(winner))
-        best_for_rows.append(
-            f"<tr><td>{badge}</td>"
-            f"<td class=\"model\">{html.escape(winner['model'])} "
-            f"<span class=\"score\">({html.escape(metric_val)})</span></td>"
-            f"<td class=\"wrap\">{html.escape(desc)}</td><td>{size}</td></tr>"
+        best_for_cards.append(
+            f'<div class="bestfor-card" style="--tone: var(--cat-{slot})">'
+            f'<p class="bf-title">{html.escape(title)}</p>'
+            f'<p class="bf-winner">{html.escape(winner["model"])}</p>'
+            f'<p class="bf-metric">{html.escape(metric_val)} · {size}</p>'
+            f'<p class="bf-desc">{html.escape(desc)}</p></div>'
         )
 
     overall_rows = []
@@ -916,14 +1054,44 @@ def render_html(entries, csv_name):
     top_local = overall_ranked[0] if overall_ranked and overall_ranked[0].get("localscore") is not None else None
     top_hermes = hermes_ranked[0] if hermes_ranked else None
 
+    champion_cards = "\n".join([
+        _champion_card("🏆", "No.1 overall quality (LocalScore)", "--cat-3", top_local,
+                        fmt(top_local["localscore"]) if top_local else "—", "/ 100",
+                        _overall_highlights(top_local) if top_local else []),
+        _champion_card("🤖", "No.1 for a personal-agent harness (Hermes Score)", "--cat-7", top_hermes,
+                        fmt(top_hermes["hermes_hermes_score"]) if top_hermes else "—", "/ 100",
+                        _hermes_highlights(top_hermes) if top_hermes else []),
+    ])
+
+    if not top_local and not top_hermes:
+        compare_note = "Run a benchmark to see the No.1 picks here."
+    elif top_local and top_hermes and top_local["label"] == top_hermes["label"]:
+        compare_note = (
+            f'<b>{html.escape(top_local["model"])}</b> leads both benchmarks outright right now — '
+            f'the standout pick on this box whether you care about general-purpose accuracy or '
+            f'agent-harness fitness.'
+        )
+    elif top_local and top_hermes:
+        compare_note = (
+            f'<b>Which one should you use?</b> For the most broadly accurate model on general '
+            f'tasks (coding, instructions, safety, long documents), go with '
+            f'<b>{html.escape(top_local["model"])}</b>. For a personal-agent harness specifically '
+            f'— tool calls, memory across turns, serving many concurrent sessions — '
+            f'<b>{html.escape(top_hermes["model"])}</b> is the stronger pick; see the Hermes '
+            f'Benchmark section below for why.'
+        )
+    else:
+        winner = top_local or top_hermes
+        compare_note = (
+            f'<b>{html.escape(winner["model"])}</b> is the only model with a complete score so far '
+            f'— run more benchmarks to get a real comparison.'
+        )
+
     return HTML_TEMPLATE.format(
         logo_svg=_load_logo_inline(),
         csv_name=html.escape(csv_name), n=len(entries),
-        stat_local_score=fmt(top_local["localscore"]) if top_local else "—",
-        stat_local_model=html.escape(top_local["model"]) if top_local else "no complete runs yet",
-        stat_hermes_score=fmt(top_hermes["hermes_hermes_score"]) if top_hermes else "—",
-        stat_hermes_model=html.escape(top_hermes["model"]) if top_hermes else "no hermes runs yet",
-        best_for_rows="\n".join(best_for_rows),
+        champion_cards=champion_cards, compare_note=compare_note,
+        best_for_cards="\n".join(best_for_cards),
         overall_rows="\n".join(overall_rows), orchestrator_rows="\n".join(orchestrator_rows),
         hermes_rows="\n".join(hermes_rows) if hermes_rows else
             '<tr><td colspan="7"><span class="na">no hermes benchmark runs recorded yet</span></td></tr>',
@@ -953,6 +1121,7 @@ def main():
     text = "\n".join([
         "# dgx_spark_benchy leaderboard\n",
         f"_generated from `{csv_name}`, {len(entries)} labeled run(s)_\n",
+        render_champions(entries),
         render_best_for(entries),
         render_overall(entries),
         render_orchestrator(entries),
