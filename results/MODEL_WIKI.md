@@ -68,7 +68,7 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Under load:** peak 96% GPU utilization, 81°C, 88W
 - **Tool calling:** does not work reliably
 
-### muse-glimmer-30b-nvfp4
+### RedHatAI/Muse-Glimmer-30B-NVFP4
 
 - **Size / format:** 30B, NVFP4 (4-bit)
 - **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
@@ -81,7 +81,7 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
 - **Tool calling:** works
 
-### nemotron-3.5-lightning-30b-a3b-nvfp4
+### nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
 
 - **Size / format:** 30B, NVFP4 (4-bit)
 - **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
