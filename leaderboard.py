@@ -669,7 +669,7 @@ HTML_TEMPLATE = """<!doctype html>
     display: inline-flex; align-items: center; justify-content: center; flex: none;
   }}
   .th-tip .tip-text {{
-    visibility: hidden; opacity: 0; position: absolute; bottom: 135%; right: 0; transform: translateY(2px);
+    visibility: hidden; opacity: 0; position: absolute; top: 135%; right: 0; transform: translateY(-2px);
     background: var(--text-primary); color: var(--page); padding: 0.5rem 0.7rem; border-radius: 8px;
     font-size: 0.72rem; font-weight: 400; text-transform: none; letter-spacing: normal; white-space: normal;
     width: max-content; max-width: 220px; line-height: 1.45; transition: opacity 0.15s, visibility 0.15s;
@@ -726,7 +726,7 @@ HTML_TEMPLATE = """<!doctype html>
     overflow: hidden; position: relative;
   }}
   .bar-row .bar-fill {{
-    height: 100%; border-radius: 4px 0 0 4px; background: var(--tone, var(--series-1));
+    display: block; height: 100%; border-radius: 4px 0 0 4px; background: var(--tone, var(--series-1));
     transition: filter 0.12s;
   }}
   .bar-row:hover .bar-fill, .bar-row:focus-within .bar-fill {{ filter: brightness(1.12); }}
