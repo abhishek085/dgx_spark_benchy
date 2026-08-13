@@ -74,11 +74,11 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
 - **Best model for:** Fastest (with real answers, not just fast garbage)
 - **Strongest graded domains:** long_context (100/100), restraint (100/100), safety (100/100)
-- **LocalScore / Hermes Score:** 62.6 / 56.5
+- **LocalScore / Hermes Score:** 62.6 / 56.7
 - **Biggest document it handled:** 120K tokens
 - **Best-case speed:** 210 tokens/sec
 - **Max concurrent requests tested:** 32
-- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 256 concurrent sessions
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
 - **Tool calling:** works
 
 ### nemotron-3.5-lightning-30b-a3b-nvfp4
@@ -86,7 +86,7 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Size / format:** 30B, NVFP4 (4-bit)
 - **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
 - **Strongest graded domains:** long_context (100/100), restraint (100/100), tool_use (89/100)
-- **LocalScore / Hermes Score:** 69.7 / 81.7
+- **LocalScore / Hermes Score:** 69.7 / 58.4
 - **Biggest document it handled:** 133K tokens
 - **Best-case speed:** 85 tokens/sec
 - **Max concurrent requests tested:** 32

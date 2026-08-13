@@ -404,6 +404,22 @@ CATEGORIES = [
 ]
 
 
+# Top-5-per-metric bar charts -- a faster-to-scan visual companion to the detail tables below,
+# not a replacement: each one ranks every model with data for that single metric and shows the
+# top 5. (title, subtitle, value getter, value formatter, unit label for the panel)
+STATS_CHARTS = [
+    ("Overall quality", "LocalScore, 0-100", lambda e: e.get("localscore"), lambda v: f"{v:.1f}", "/100"),
+    ("Agent-harness fitness", "Hermes Score, 0-100", lambda e: e.get("hermes_hermes_score"), lambda v: f"{v:.1f}", "/100"),
+    ("Peak decode speed", "best-case tok/s, single stream", lambda e: e.get("peak_decode_tps"), lambda v: f"{v:.0f}", "tok/s"),
+    ("Average decode speed", "blended across mixed workloads", lambda e: e.get("decode_tps"), lambda v: f"{v:.0f}", "tok/s"),
+    ("Prompt-processing speed", "peak prefill tok/s", lambda e: e.get("peak_prefill_tps"), lambda v: f"{v:.0f}", "tok/s"),
+    ("Coding accuracy", "exec-verified, lowest concurrency tested", lambda e: e.get("coding_accuracy"), lambda v: f"{v:.0f}", "%"),
+    ("Tool-use quality", "graded eval domain, 0-100", lambda e: e.get("tool_use_quality"), lambda v: f"{v:.0f}", "/100"),
+    ("Concurrent tool-chain sessions", "orchestrator-shaped traffic", lambda e: e.get("ceilings", {}).get("orchestrator"),
+     lambda v: f"{v:.0f}", "concurrent"),
+]
+
+
 def best_for_category(entries, spec):
     _, _, eligible, sort_key, _, _ = spec
     candidates = [e for e in entries if eligible(e)]
@@ -669,10 +685,55 @@ HTML_TEMPLATE = """<!doctype html>
     padding: 1rem 1.1rem; border-left: 3px solid var(--tone, var(--series-1));
     display: flex; flex-direction: column; gap: 0.5rem;
   }}
-  .bestfor-card .bf-title {{ font-size: 0.78rem; font-weight: 700; color: var(--tone, var(--series-1)); line-height: 1.3; }}
+  .bestfor-card .bf-title {{
+    font-size: 0.78rem; font-weight: 700; color: var(--text-primary); line-height: 1.3;
+    display: flex; align-items: center; gap: 0.4rem;
+  }}
+  .bestfor-card .bf-title::before {{
+    content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
+    background: var(--tone, var(--series-1));
+  }}
   .bestfor-card .bf-winner {{ font-family: ui-monospace, monospace; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }}
   .bestfor-card .bf-metric {{ font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }}
   .bestfor-card .bf-desc {{ font-size: 0.78rem; color: var(--text-secondary); line-height: 1.5; }}
+
+  .stats-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }}
+  .stat-chart-card {{
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.1rem 0.9rem; border-top: 3px solid var(--tone, var(--series-1));
+  }}
+  .stat-chart-card .sc-title {{ font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.15rem; }}
+  .stat-chart-card .sc-unit {{ font-size: 0.72rem; color: var(--text-muted); margin: 0 0 0.8rem; }}
+  .bar-row {{
+    display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    align-items: center; column-gap: 0.55rem; padding: 0.28rem 0.3rem; margin: 0 -0.3rem;
+    border-radius: 6px; transition: background 0.12s;
+  }}
+  .bar-row:hover, .bar-row:focus-within {{ background: color-mix(in srgb, var(--tone, var(--series-1)) 10%, transparent); }}
+  .bar-row .bar-rank {{
+    grid-column: 1; grid-row: 1 / 3; font-size: 0.7rem; font-weight: 700; color: var(--text-muted);
+    text-align: right; font-variant-numeric: tabular-nums;
+  }}
+  .bar-row.rank-1 .bar-rank {{ color: var(--text-primary); font-weight: 800; }}
+  .bar-row .bar-label {{
+    grid-column: 2; grid-row: 1; font-family: ui-monospace, monospace; font-size: 0.72rem;
+    color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin-bottom: 0.22rem;
+  }}
+  .bar-row .bar-track {{
+    grid-column: 2; grid-row: 2; height: 12px; border-radius: 4px;
+    background: color-mix(in srgb, var(--tone, var(--series-1)) 14%, transparent);
+    overflow: hidden; position: relative;
+  }}
+  .bar-row .bar-fill {{
+    height: 100%; border-radius: 4px 0 0 4px; background: var(--tone, var(--series-1));
+    transition: filter 0.12s;
+  }}
+  .bar-row:hover .bar-fill, .bar-row:focus-within .bar-fill {{ filter: brightness(1.12); }}
+  .bar-row .bar-value {{
+    grid-column: 3; grid-row: 1 / 3; font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: var(--text-primary); white-space: nowrap; padding-left: 0.2rem;
+  }}
 
   section.card {{
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
@@ -747,6 +808,7 @@ server and measured what happened.</p>
 <nav class="pagenav">
   <a href="#champions" style="--dot: var(--cat-3)">No.1 picks</a>
   <a href="#best-for" style="--dot: var(--cat-1)">Best for...</a>
+  <a href="#stats" style="--dot: var(--cat-4)">Top 5 charts</a>
   <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
   <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
   <a href="#hermes" style="--dot: var(--cat-7)">Hermes</a>
@@ -793,6 +855,17 @@ instead of one composite number trying to represent everything at once. A model 
 here and rank modestly elsewhere, or vice versa.</p>
 <div class="bestfor-grid">
 {best_for_cards}
+</div>
+</section>
+
+<section class="card" id="stats" style="--accent: var(--cat-4)">
+<h2>Top 5 by the numbers</h2>
+<p class="section-note">A faster-to-scan companion to the detail tables below, not a
+replacement — each panel ranks every model with data for that one metric and shows the top 5,
+bar length and the number at the tip both carrying the same value. Hover or tab through a bar
+for the full model name if it's cut off.</p>
+<div class="stats-grid">
+{stats_panels}
 </div>
 </section>
 
@@ -1011,6 +1084,43 @@ def _champion_card(kicker_medal, kicker_label, accent_var, e, score, score_label
     )
 
 
+def _render_stat_panel(cat_i, title, subtitle, entries, value_fn, fmt_fn, unit):
+    """One 'top 5 by metric' bar-chart panel -- horizontal bars (model names run long, so a
+    ranked vertical list of horizontal bars reads better than columns), one flat accent hue per
+    panel since all 5 bars are the same metric (length already carries the magnitude -- no
+    second color dimension needed), direct value label at every bar's tip since there are only
+    5 of them per panel (selective labeling, not a number-on-every-point chart)."""
+    slot = (cat_i % len(CAT_COLORS)) + 1
+    scored = sorted(
+        ((e, value_fn(e)) for e in entries if value_fn(e) is not None),
+        key=lambda pair: pair[1], reverse=True,
+    )[:5]
+    if not scored:
+        rows_html = '<p class="section-note" style="margin:0"><span class="na">no data yet</span></p>'
+    else:
+        max_v = scored[0][1] or 1
+        rows = []
+        for i, (e, v) in enumerate(scored):
+            pct = max(2, round((v / max_v) * 100)) if max_v else 2
+            name = e["model"] or e["label"]
+            rows.append(
+                f'<div class="bar-row{" rank-1" if i == 0 else ""}" tabindex="0">'
+                f'<span class="bar-rank">{i + 1}</span>'
+                f'<span class="bar-label" title="{html.escape(name)}">{html.escape(name)}</span>'
+                f'<span class="bar-track"><span class="bar-fill" style="width:{pct}%"></span></span>'
+                f'<span class="bar-value">{fmt_fn(v)}{html.escape(unit)}</span>'
+                f'</div>'
+            )
+        rows_html = "\n".join(rows)
+    return (
+        f'<div class="stat-chart-card" style="--tone: var(--cat-{slot})">'
+        f'<p class="sc-title">{html.escape(title)}</p>'
+        f'<p class="sc-unit">{html.escape(subtitle)}</p>'
+        f'{rows_html}'
+        f'</div>'
+    )
+
+
 def render_html(entries, csv_name):
     ranked = _rank_entries(entries)
 
@@ -1035,6 +1145,11 @@ def render_html(entries, csv_name):
             f'<p class="bf-metric">{html.escape(metric_val)} · {size}</p>'
             f'<p class="bf-desc">{html.escape(desc)}</p></div>'
         )
+
+    stats_panels = "\n".join(
+        _render_stat_panel(i, title, subtitle, entries, value_fn, fmt_fn, unit)
+        for i, (title, subtitle, value_fn, fmt_fn, unit) in enumerate(STATS_CHARTS)
+    )
 
     overall_rows = []
     overall_ranked = sorted(entries, key=lambda e: (e["localscore"] is None, -(e["localscore"] or 0)))
@@ -1181,7 +1296,7 @@ def render_html(entries, csv_name):
         logo_svg=_load_logo_inline(),
         csv_name=html.escape(csv_name), n=len(entries),
         champion_cards=champion_cards, compare_note=compare_note,
-        best_for_cards="\n".join(best_for_cards),
+        best_for_cards="\n".join(best_for_cards), stats_panels=stats_panels,
         overall_rows="\n".join(overall_rows), orchestrator_rows="\n".join(orchestrator_rows),
         hermes_rows="\n".join(hermes_rows) if hermes_rows else
             '<tr><td colspan="7"><span class="na">no hermes benchmark runs recorded yet</span></td></tr>',

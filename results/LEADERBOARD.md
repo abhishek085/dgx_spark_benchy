@@ -42,10 +42,10 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | model | label | LocalScore | Quality | Reliability | Efficiency | Responsiveness | avg tok/s | last run |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 71.8 | 69.5 | 100.0 | 39.8 | 87.6 | 31.9 | 2026-08-07T06:43:16 |
-| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 69.7 | 53.1 | 89.6 | 100.0 | 61.6 | 253.9 | 2026-08-13T03:33:25 |
+| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 69.7 | 53.1 | 89.6 | 100.0 | 61.6 | 253.9 | 2026-08-13T14:23:13 |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | 63.6 | 38.2 | 90.8 | 76.1 | 87.9 | 51.5 | 2026-08-07T03:26:22 |
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4 | 62.7 | 51.5 | 87.1 | 100.0 | 32.2 | 158.8 | 2026-08-07T03:16:47 |
-| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 62.6 | 64.6 | 90.1 | 100.0 | 0.0 | 123.0 | 2026-08-13T04:36:05 |
+| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 62.6 | 64.6 | 90.1 | 100.0 | 0.0 | 123.0 | 2026-08-13T14:11:29 |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 62.4 | 60.0 | 100.0 | 24.7 | 77.5 | 20.0 | 2026-08-07T07:42:54 |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | 60.9 | 53.3 | 96.5 | 21.8 | 90.3 | 14.0 | 2026-08-07T07:26:02 |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 59.5 | 73.8 | 99.8 | 10.2 | 46.7 | 7.6 | 2026-08-07T06:29:24 |
@@ -65,10 +65,10 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | 32 | 32 | 32 | ✅ |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 32 | 32 | 32 | ✅ |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 32 | 32 | 32 | ✅ |
-| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 32 | 32 | 32 | ✅ |
+| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 32 | 32 | 32 | ✅ |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 16 | 32 | 32 | ✅ |
 | google/gemma-4-12B-it | google-gemma-4-12b-it | 16 | 32 | 32 | ✅ |
-| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 2 | 2 | 32 | ✅ |
+| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 16 | 32 | 32 | ✅ |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | 1 | 4 | 32 | ❌ |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | 1 | 2 | 16 | ❌ |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | 1 | 32 | 16 | ❌ |
@@ -82,12 +82,12 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 85.1 | 70.2 | 100.0 | 100.0 | 26B |
 | google/gemma-4-12B-it | google-gemma-4-12b-it | 83.6 | 67.2 | 100.0 | 100.0 | 12B |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 82.1 | 64.1 | 100.0 | 100.0 | 31B |
-| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 81.7 | 63.3 | 100.0 | 100.0 | 30B |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 73.0 | 46.0 | 100.0 | 100.0 | 4B |
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4 | 67.9 | 64.6 | 100.0 | 27.8 | 35B |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 67.8 | 64.6 | 100.0 | 27.2 | 35B |
 | nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | 67.0 | 71.7 | 100.0 | 5.8 | 27B |
-| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 56.5 | 49.0 | 100.0 | 9.9 | 30B |
+| nemotron-3.5-lightning-30b-a3b-nvfp4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 58.4 | 42.9 | 100.0 | 34.6 | 30B |
+| muse-glimmer-30b-nvfp4 | muse-glimmer-30b-nvfp4 | 56.7 | 49.0 | 100.0 | 11.1 | 30B |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | 44.8 | 34.5 | 25.0 | 100.0 | 3B |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | 44.5 | 33.9 | 25.0 | 100.0 | — |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | 44.1 | 40.6 | 12.5 | 100.0 | 30B |
