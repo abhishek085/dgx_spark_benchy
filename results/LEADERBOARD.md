@@ -1,6 +1,6 @@
 # dgx_spark_benchy leaderboard
 
-_generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
+_generated from `results/spark_bench_plus.csv`, 13 labeled run(s)_
 
 ## No.1 picks
 
@@ -28,7 +28,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | **Fastest (with real answers, not just fast garbage)** | RedHatAI/Muse-Glimmer-30B-NVFP4 (210 tok/s) | Highest peak decode speed among models that still cleared a basic quality bar (Quality ≥ 50/100) -- the pick when speed is what you care about most, as long as it's not getting things wrong to get there. | 30B |
 | **Most accurate (that isn't painfully slow)** | nvidia/Gemma-4-26B-A4B-NVFP4 (70/100 quality) | Highest Quality score among models still doing at least 20 tokens/sec -- the pick when correctness matters most and you just need it to not crawl. | 26B |
 | **Best at coding** | nvidia/Qwen3.6-35B-A3B-NVFP4 (100% coding accuracy) | Highest code-generation accuracy (exec-verified against test cases), speed not considered at all -- the pick for a coding assistant specifically. | 35B |
-| **Best at tool calling** | nvidia/Qwen3.6-35B-A3B-NVFP4 (91/100 tool-use quality) | Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions. | 35B |
+| **Best at tool calling** | unsloth/Qwen3.8-27B-NVFP4 (100/100 tool-use quality) | Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions. | 27B |
 | **Best for a Hermes-style personal agent** | nvidia/Gemma-4-26B-A4B-NVFP4 (85/100 Hermes Score) | Highest Hermes Score -- see the dedicated section below for the full breakdown. | 26B |
 | **Best at agentic/autonomous planning** | nvidia/Gemma-4-31B-IT-NVFP4 (55/100 planning quality) | Highest score on the eval suite's autonomous_planning domain -- not told the exact steps, just a goal and a toolbox; the pick for a harness that needs the model to figure out its own plan, not just follow one. | 31B |
 | **Most concurrent agent sessions** | nvidia/Qwen3.6-35B-A3B-NVFP4 (32 concurrent) | Highest orchestrator capacity ceiling -- the pick when you need to share one box across the most simultaneous tool-chain agent sessions, not just serve one well. | 35B |
@@ -47,6 +47,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4 | 62.7 | 51.5 | 87.1 | 100.0 | 32.2 | 158.8 | 2026-08-07T03:16:47 |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | 62.6 | 64.6 | 90.1 | 100.0 | 0.0 | 123.0 | 2026-08-13T14:11:29 |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 62.4 | 60.0 | 100.0 | 24.7 | 77.5 | 20.0 | 2026-08-07T07:42:54 |
+| unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | 61.6 | 65.2 | 98.9 | 87.4 | 0.0 | 29.0 | 2026-08-14T16:45:30 |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | 60.9 | 53.3 | 96.5 | 21.8 | 90.3 | 14.0 | 2026-08-07T07:26:02 |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 59.5 | 73.8 | 99.8 | 10.2 | 46.7 | 7.6 | 2026-08-07T06:29:24 |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 59.1 | 47.8 | 83.3 | 100.0 | 25.3 | 234.1 | 2026-08-07T03:50:19 |
@@ -66,6 +67,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 32 | 32 | 32 | ✅ |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 32 | 32 | 32 | ✅ |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | 32 | 32 | 32 | ✅ |
+| unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | 32 | 32 | 32 | ✅ |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 16 | 32 | 32 | ✅ |
 | google/gemma-4-12B-it | google-gemma-4-12b-it | 16 | 32 | 32 | ✅ |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 16 | 32 | 32 | ✅ |
@@ -86,6 +88,7 @@ _generated from `results/spark_bench_plus.csv`, 12 labeled run(s)_
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4 | 67.9 | 64.6 | 100.0 | 27.8 | 35B |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 67.8 | 64.6 | 100.0 | 27.2 | 35B |
 | nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | 67.0 | 71.7 | 100.0 | 5.8 | 27B |
+| unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | 66.6 | 64.1 | 100.0 | 22.6 | 27B |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 58.4 | 42.9 | 100.0 | 34.6 | 30B |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | 56.7 | 49.0 | 100.0 | 11.1 | 30B |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | 44.8 | 34.5 | 25.0 | 100.0 | 3B |

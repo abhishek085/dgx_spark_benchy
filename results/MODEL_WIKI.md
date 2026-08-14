@@ -14,7 +14,7 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 
 - **Size / format:** 35B, NVFP4 (4-bit)
 - **Official recommendation status:** Third-party/self-published NVFP4 quants of Qwen's own model — not on NVIDIA's short list of DGX Spark reference models, but a strong MoE agentic-coding model in its own right.
-- **Best model for:** Best at coding; Best at tool calling; Most concurrent agent sessions; Best for long documents
+- **Best model for:** Best at coding; Most concurrent agent sessions; Best for long documents
 - **Strongest graded domains:** long_context (100/100), restraint (100/100), tool_use (91/100)
 - **LocalScore / Hermes Score:** 62.7 / 67.9
 - **Biggest document it handled:** 124K tokens
@@ -105,6 +105,21 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 256 concurrent sessions
 - **Load time:** 272s
 - **Under load:** peak 96% GPU utilization, 82°C, 91W
+- **Tool calling:** works
+
+### unsloth/Qwen3.8-27B-NVFP4
+
+- **Size / format:** 27B, NVFP4 (4-bit)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Best model for:** Best at tool calling
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
+- **LocalScore / Hermes Score:** 61.6 / 66.6
+- **Biggest document it handled:** 124K tokens
+- **Best-case speed:** 10 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
+- **Load time:** 144s
+- **Under load:** peak 96% GPU utilization, 81°C, 86W
 - **Tool calling:** works
 
 ### nvidia/Gemma-4-26B-A4B-NVFP4
