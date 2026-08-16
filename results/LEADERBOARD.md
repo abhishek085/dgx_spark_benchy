@@ -4,19 +4,19 @@ _generated from `results/spark_bench_plus.csv`, 15 labeled run(s)_
 
 ## No.1 picks
 
-**🏆 No.1 overall quality:** nvidia/Qwen3.6-35B-A3B-NVFP4 — LocalScore 92.0/100
+**🏆 No.1 overall quality:** nvidia/Qwen3.6-35B-A3B-NVFP4 (reasoning: OFF) — LocalScore 92.0/100
   - 87/100 quality across the 22-task graded eval
   - Strongest domain: tool use (87/100)
   - Handles 8 concurrent agent/coding/chat sessions
   - Tool-calling confirmed working
 
-**🤖 No.1 for a personal-agent harness:** nvidia/Qwen3.6-27B-NVFP4 — Hermes Score 82.1/100
+**🤖 No.1 for a personal-agent harness:** nvidia/Qwen3.6-27B-NVFP4 (reasoning: OFF) — Hermes Score 82.1/100
   - 64/100 on real agent tasks (tools, web search, memory)
   - Tested up to 32 concurrent Hermes-shaped agent sessions without breaking
   - Starts responding quickly (low TTFT)
   - ~27B parameters
 
-**Which one should you use?** For the most broadly accurate model on general tasks (coding, instructions, safety, long documents), go with **nvidia/Qwen3.6-35B-A3B-NVFP4**. For a personal-agent harness specifically — tool calls, memory across turns, serving many concurrent sessions — **nvidia/Qwen3.6-27B-NVFP4** is the stronger pick; see the Hermes Benchmark section below for why.
+**Which one should you use?** For the most broadly accurate model on general tasks (coding, instructions, safety, long documents), go with **nvidia/Qwen3.6-35B-A3B-NVFP4 (reasoning: OFF)**. For a personal-agent harness specifically — tool calls, memory across turns, serving many concurrent sessions — **nvidia/Qwen3.6-27B-NVFP4 (reasoning: OFF)** is the stronger pick; see the Hermes Benchmark section below for why.
 
 
 ## Best model for...
@@ -26,14 +26,14 @@ _generated from `results/spark_bench_plus.csv`, 15 labeled run(s)_
 | best for... | winner | why | size |
 |---|---|---|---:|
 | **Fastest (with real answers, not just fast garbage)** | RedHatAI/Muse-Glimmer-30B-NVFP4 (210 tok/s) | Highest peak decode speed among models that still cleared a basic quality bar (Quality ≥ 50/100) -- the pick when speed is what you care about most, as long as it's not getting things wrong to get there. | 30B |
-| **Most accurate (that isn't painfully slow)** | unsloth/Qwen3.6-35B-A3B-NVFP4 (87/100 quality) | Highest Quality score among models still doing at least 20 tokens/sec -- the pick when correctness matters most and you just need it to not crawl. | 35B |
-| **Best at coding** | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 (100% coding accuracy) | Highest code-generation accuracy (exec-verified against test cases), speed not considered at all -- the pick for a coding assistant specifically. | 30B |
-| **Best at tool calling** | unsloth/Qwen3.6-35B-A3B-NVFP4 (100/100 tool-use quality) | Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions. | 35B |
-| **Best for a Hermes-style personal agent** | nvidia/Qwen3.6-27B-NVFP4 (82/100 Hermes Score) | Highest Hermes Score -- see the dedicated section below for the full breakdown. | 27B |
+| **Most accurate (that isn't painfully slow)** | unsloth/Qwen3.6-35B-A3B-NVFP4 (reasoning: ON) (87/100 quality) | Highest Quality score among models still doing at least 20 tokens/sec -- the pick when correctness matters most and you just need it to not crawl. | 35B |
+| **Best at coding** | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 (reasoning: ON) (100% coding accuracy) | Highest code-generation accuracy (exec-verified against test cases), speed not considered at all -- the pick for a coding assistant specifically. | 30B |
+| **Best at tool calling** | unsloth/Qwen3.6-35B-A3B-NVFP4 (reasoning: ON) (100/100 tool-use quality) | Highest tool-use accuracy from the graded eval suite -- the pick for anything agentic that lives or dies on correctly calling functions. | 35B |
+| **Best for a Hermes-style personal agent** | nvidia/Qwen3.6-27B-NVFP4 (reasoning: OFF) (82/100 Hermes Score) | Highest Hermes Score -- see the dedicated section below for the full breakdown. | 27B |
 | **Best at agentic/autonomous planning** | nvidia/Gemma-4-31B-IT-NVFP4 (55/100 planning quality) | Highest score on the eval suite's autonomous_planning domain -- not told the exact steps, just a goal and a toolbox; the pick for a harness that needs the model to figure out its own plan, not just follow one. | 31B |
-| **Most concurrent agent sessions** | unsloth/Qwen3.6-35B-A3B-NVFP4 (32 concurrent) | Highest orchestrator capacity ceiling -- the pick when you need to share one box across the most simultaneous tool-chain agent sessions, not just serve one well. | 35B |
-| **Best for long documents** | unsloth/Qwen3.6-35B-A3B-NVFP4 (100/100 recall) | Highest score on the eval suite's long_context (needle-in-haystack) domain -- the pick for summarizing or answering questions about long documents, not just short chats. | 35B |
-| **Best for structured/JSON output** | unsloth/Qwen3.6-35B-A3B-NVFP4 (100/100 structured quality) | Highest score on the eval suite's structured domain -- the pick for a harness that parses the model's output programmatically and can't tolerate malformed JSON. | 35B |
+| **Most concurrent agent sessions** | unsloth/Qwen3.6-35B-A3B-NVFP4 (reasoning: ON) (32 concurrent) | Highest orchestrator capacity ceiling -- the pick when you need to share one box across the most simultaneous tool-chain agent sessions, not just serve one well. | 35B |
+| **Best for long documents** | unsloth/Qwen3.6-35B-A3B-NVFP4 (reasoning: ON) (100/100 recall) | Highest score on the eval suite's long_context (needle-in-haystack) domain -- the pick for summarizing or answering questions about long documents, not just short chats. | 35B |
+| **Best for structured/JSON output** | unsloth/Qwen3.6-35B-A3B-NVFP4 (reasoning: ON) (100/100 structured quality) | Highest score on the eval suite's structured domain -- the pick for a harness that parses the model's output programmatically and can't tolerate malformed JSON. | 35B |
 
 ## Overall quality ranking
 

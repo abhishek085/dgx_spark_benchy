@@ -651,11 +651,13 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
                              enable_thinking=enable_thinking)
             if r["error"]:
                 return {"ok": False, "score": 0.0, "ttft": None, "prefill_ms": None,
-                        "reasoning_ms": None, "prefill_tps": None, "decode_tps": None}
+                        "reasoning_ms": None, "prefill_tps": None, "decode_tps": None,
+                        "tpot_ms": None}
             score = task["grader"](r["text"], r["tool_calls"])
             return {"ok": True, "score": score, "ttft": r["ttft"],
                     "prefill_ms": r.get("prefill_ms"), "reasoning_ms": r.get("reasoning_ms"),
-                    "prefill_tps": r.get("prefill_tps"), "decode_tps": r.get("decode_tps")}
+                    "prefill_tps": r.get("prefill_tps"), "decode_tps": r.get("decode_tps"),
+                    "tpot_ms": r.get("tpot_ms")}
 
         with ThreadPoolExecutor(max_workers=n) as ex:
             futs = [ex.submit(worker, i) for i in range(n)]
@@ -680,6 +682,12 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         # for eval, but under concurrent load instead of single-stream.
         prefill_tps_vals = [r["prefill_tps"] for r in oks if r.get("prefill_tps")]
         decode_tps_vals = [r["decode_tps"] for r in oks if r.get("decode_tps")]
+        # Inter-token latency (TPOT) per request under load -- chat_stream() already computes
+        # this per-request but the worker previously dropped it on the floor, so only a mean
+        # decode_tps was ever visible; p50/p95 here answer "how consistent is token-by-token
+        # pacing under concurrency," not just "what's the average," matching how ttft_p50/p95
+        # already separate typical from tail latency for time-to-first-token.
+        tpots = [r["tpot_ms"] for r in oks if r.get("tpot_ms")]
         msgs_per_min = (len(oks) / wall) * 60 if wall > 0 else 0.0
         if baseline_acc is None:
             baseline_acc = mean_acc
@@ -692,6 +700,10 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         ctx.add(gpu_util, profile_name, n, "error_rate", round(error_rate, 3), "frac")
         ctx.add(gpu_util, profile_name, n, "msgs_per_min", round(msgs_per_min, 1), "msg/min")
         ctx.add(gpu_util, profile_name, n, "ttft_p50_ms", round(_pct(ttfts, 50), 1), "ms")
+        ctx.add(gpu_util, profile_name, n, "ttft_p95_ms", round(_pct(ttfts, 95), 1), "ms")
+        if tpots:
+            ctx.add(gpu_util, profile_name, n, "tpot_p50_ms", round(_pct(tpots, 50), 1), "ms")
+            ctx.add(gpu_util, profile_name, n, "tpot_p95_ms", round(_pct(tpots, 95), 1), "ms")
         ctx.add(gpu_util, profile_name, n, "prefill_p50_ms", round(_pct(prefills, 50), 1), "ms")
         if reasonings:
             ctx.add(gpu_util, profile_name, n, "reasoning_p50_ms", round(_pct(reasonings, 50), 1), "ms")
@@ -732,6 +744,11 @@ def _parse_concurrency(spec, safety_cap=256):
 
 def run_capacity(ctx, args):
     ctx.mdln(f"# Capacity ({ctx.run_id})\n")
+    # Output cap (--max-tokens) this command was actually invoked with -- for the detailed
+    # leaderboard's "output cap" column. Not derivable after the fact from any other measurement
+    # (a short answer under a generous cap looks identical to a short answer under a tight one),
+    # so it has to be recorded at invocation time.
+    ctx.add("na", "config", "na", "config_max_tokens", args.max_tokens, "tokens")
     profiles = ap.get_profiles([p.strip() for p in args.profiles.split(",")],
                                 profiles_file=args.profiles_file)
     gpu_utils = [float(x) for x in args.gpu_utils.split(",") if x.strip()]
@@ -777,6 +794,7 @@ def run_capacity(ctx, args):
 def run_hermes(ctx, args):
     ctx.mdln(f"# Hermes Benchmark ({ctx.run_id})\n")
     ctx.mdln(f"- model `{ctx.model}` @ `{ctx.endpoint}` (labeled gpu_util `{args.gpu_util}`)\n")
+    ctx.add("na", "config", "na", "config_max_tokens", args.max_tokens, "tokens")
 
     profiles = ap.get_profiles(["hermes"], profiles_file=args.profiles_file)
     tasks = profiles["hermes"]

@@ -330,6 +330,28 @@ def _thinking_variant(label):
     return "nothink" if label.endswith("-nothink") else "thinking"
 
 
+def _reasoning_tag(e):
+    """" (reasoning: ON)" / " (reasoning: OFF)" for a reasoning-capable model, "" otherwise --
+    for every place a model name appears WITHOUT its label alongside it (champion cards, best-for
+    picks, bar charts): the label already disambiguates thinking-on vs -nothink in the full
+    tables, but a bare model name in a card/chart doesn't, and a reader can't tell "LocalScore 92"
+    belongs to the thinking-OFF entry from the name alone. Only tags models where it's actually
+    ambiguous -- a non-reasoning model gets no tag, since there's nothing to disambiguate.
+
+    "-nothink" labels are always tagged OFF unconditionally -- that suffix is only ever appended
+    when a reasoning probe already confirmed the model at launch time (see METHODOLOGY.md), so the
+    label itself is definitive proof, no measurement needed. Everything else falls back to
+    is_reasoning_observed (derived from actually-measured reasoning time) so a thinking-ON default
+    entry still gets tagged even for model families a name guess would've missed (Nemotron).
+    Confirmed directly this was needed: an older "-boosted-nothink" exploratory run predates the
+    reasoning_ms instrumentation entirely, so it has zero measured reasoning data despite
+    definitely being a thinking-disabled run -- relying on is_reasoning_observed alone silently
+    dropped the tag for the board's own #1 overall entry."""
+    if e["label"].endswith("-nothink"):
+        return " (reasoning: OFF)"
+    return " (reasoning: ON)" if e.get("is_reasoning_observed") else ""
+
+
 def dedup_by_base_model(entries):
     """Keep only the highest-LocalScore entry per (base model name, thinking variant) -- when the
     same underlying model shows up more than once at the SAME thinking variant (different
@@ -448,12 +470,12 @@ def render_hermes(entries):
         smallest = min(passing, key=lambda e: e["size_b"])
         largest = max(passing, key=lambda e: e["size_b"])
         lines.append(
-            f"**Smallest model that's actually good enough (70+/100):** {smallest['model']} "
+            f"**Smallest model that's actually good enough (70+/100):** {smallest['model']}{_reasoning_tag(smallest)} "
             f"(~{smallest['size_b']:.0f}B, score {smallest['hermes_hermes_score']:.1f}) — the one "
             f"to reach for if you're tight on memory.  "
         )
         lines.append(
-            f"**Largest model tested:** {largest['model']} "
+            f"**Largest model tested:** {largest['model']}{_reasoning_tag(largest)} "
             f"(~{largest['size_b']:.0f}B, score {largest['hermes_hermes_score']:.1f}) — the "
             f"highest-quality option this box can run.\n"
         )
@@ -634,24 +656,24 @@ def render_champions(entries):
         return "\n".join(lines) + "\n"
 
     if top_local:
-        lines.append(f"**🏆 No.1 overall quality:** {top_local['model']} — LocalScore {fmt(top_local['localscore'])}/100")
+        lines.append(f"**🏆 No.1 overall quality:** {top_local['model']}{_reasoning_tag(top_local)} — LocalScore {fmt(top_local['localscore'])}/100")
         for b in _overall_highlights(top_local):
             lines.append(f"  - {b}")
     if top_hermes:
-        lines.append(f"\n**🤖 No.1 for a personal-agent harness:** {top_hermes['model']} — Hermes Score {fmt(top_hermes['hermes_hermes_score'])}/100")
+        lines.append(f"\n**🤖 No.1 for a personal-agent harness:** {top_hermes['model']}{_reasoning_tag(top_hermes)} — Hermes Score {fmt(top_hermes['hermes_hermes_score'])}/100")
         for b in _hermes_highlights(top_hermes):
             lines.append(f"  - {b}")
 
     lines.append("")
     if top_local and top_hermes and top_local["label"] == top_hermes["label"]:
-        lines.append(f"**{top_local['model']}** leads both benchmarks outright right now — the standout "
+        lines.append(f"**{top_local['model']}{_reasoning_tag(top_local)}** leads both benchmarks outright right now — the standout "
                       f"pick on this box whether you care about general-purpose accuracy or agent-harness fitness.\n")
     elif top_local and top_hermes:
         lines.append(
             f"**Which one should you use?** For the most broadly accurate model on general tasks "
-            f"(coding, instructions, safety, long documents), go with **{top_local['model']}**. For a "
+            f"(coding, instructions, safety, long documents), go with **{top_local['model']}{_reasoning_tag(top_local)}**. For a "
             f"personal-agent harness specifically — tool calls, memory across turns, serving many "
-            f"concurrent sessions — **{top_hermes['model']}** is the stronger pick; see the Hermes "
+            f"concurrent sessions — **{top_hermes['model']}{_reasoning_tag(top_hermes)}** is the stronger pick; see the Hermes "
             f"Benchmark section below for why.\n"
         )
     return "\n".join(lines) + "\n"
@@ -676,7 +698,7 @@ def render_best_for(entries):
         any_winner = True
         size = f"{winner['size_b']:.0f}B" if winner.get("size_b") else "—"
         metric_val = fmt_str.format(sort_key(winner))
-        lines.append(f"| **{title}** | {winner['model']} ({metric_val}) | {desc} | {size} |")
+        lines.append(f"| **{title}** | {winner['model']}{_reasoning_tag(winner)} ({metric_val}) | {desc} | {size} |")
     if not any_winner:
         lines.append("\n_No models have qualifying data for any category yet._")
     return "\n".join(lines) + "\n"
@@ -1294,7 +1316,7 @@ def _champion_card(kicker_medal, kicker_label, accent_var, e, score, score_label
     return (
         f'<div class="champion-card" style="--accent: var({accent_var})">'
         f'<p class="kicker"><span class="medal">{kicker_medal}</span> {html.escape(kicker_label)}</p>'
-        f'<p class="champ-model">{html.escape(e["model"] or e["label"])}</p>'
+        f'<p class="champ-model">{html.escape((e["model"] or e["label"]) + _reasoning_tag(e))}</p>'
         f'<div class="champ-score-row"><span class="champ-score">{score}</span>'
         f'<span class="champ-score-label">{html.escape(score_label)}</span></div>'
         f'<ul class="why-list">{bullets_html}</ul>'
@@ -1320,7 +1342,7 @@ def _render_stat_panel(cat_i, title, subtitle, entries, value_fn, fmt_fn, unit):
         rows = []
         for i, (e, v) in enumerate(scored):
             pct = max(2, round((v / max_v) * 100)) if max_v else 2
-            name = e["model"] or e["label"]
+            name = (e["model"] or e["label"]) + _reasoning_tag(e)
             rows.append(
                 f'<div class="bar-row{" rank-1" if i == 0 else ""}" tabindex="0">'
                 f'<span class="bar-rank">{i + 1}</span>'
@@ -1359,7 +1381,7 @@ def render_html(entries, csv_name):
         best_for_cards.append(
             f'<div class="bestfor-card" style="--tone: var(--cat-{slot})">'
             f'<p class="bf-title">{html.escape(title)}</p>'
-            f'<p class="bf-winner">{html.escape(winner["model"])}</p>'
+            f'<p class="bf-winner">{html.escape(winner["model"] + _reasoning_tag(winner))}</p>'
             f'<p class="bf-metric">{html.escape(metric_val)} · {size}</p>'
             f'<p class="bf-desc">{html.escape(desc)}</p></div>'
         )
@@ -1443,9 +1465,9 @@ def render_html(entries, csv_name):
             largest = max(passing, key=lambda e: e["size_b"])
             hermes_callout = (
                 f"<b>Smallest model that's actually good enough (70+/100):</b> "
-                f"{html.escape(smallest['model'])} (~{smallest['size_b']:.0f}B, score "
+                f"{html.escape(smallest['model'] + _reasoning_tag(smallest))} (~{smallest['size_b']:.0f}B, score "
                 f"{smallest['hermes_hermes_score']:.1f}) — the one to reach for if you're tight on "
-                f"memory. <b>Largest model tested:</b> {html.escape(largest['model'])} "
+                f"memory. <b>Largest model tested:</b> {html.escape(largest['model'] + _reasoning_tag(largest))} "
                 f"(~{largest['size_b']:.0f}B, score {largest['hermes_hermes_score']:.1f}) — the "
                 f"highest-quality option this box can run."
             )
@@ -1548,7 +1570,7 @@ def render_html(entries, csv_name):
         compare_note = "Run a benchmark to see the No.1 picks here."
     elif top_local and top_hermes and top_local["label"] == top_hermes["label"]:
         compare_note = (
-            f'<b>{html.escape(top_local["model"])}</b> leads both benchmarks outright right now — '
+            f'<b>{html.escape(top_local["model"] + _reasoning_tag(top_local))}</b> leads both benchmarks outright right now — '
             f'the standout pick on this box whether you care about general-purpose accuracy or '
             f'agent-harness fitness.'
         )
@@ -1556,9 +1578,9 @@ def render_html(entries, csv_name):
         compare_note = (
             f'<b>Which one should you use?</b> For the most broadly accurate model on general '
             f'tasks (coding, instructions, safety, long documents), go with '
-            f'<b>{html.escape(top_local["model"])}</b>. For a personal-agent harness specifically '
+            f'<b>{html.escape(top_local["model"] + _reasoning_tag(top_local))}</b>. For a personal-agent harness specifically '
             f'— tool calls, memory across turns, serving many concurrent sessions — '
-            f'<b>{html.escape(top_hermes["model"])}</b> is the stronger pick; see the Hermes '
+            f'<b>{html.escape(top_hermes["model"] + _reasoning_tag(top_hermes))}</b> is the stronger pick; see the Hermes '
             f'Benchmark section below for why.'
         )
     else:

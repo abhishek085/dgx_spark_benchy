@@ -48,6 +48,9 @@ model, plain-language columns.
 👉 **[results/MODEL_WIKI.md](results/MODEL_WIKI.md)** — which models are worth trying, whether
 NVIDIA/Hugging Face/Unsloth specifically recommend them for this hardware, and what's queued to
 test next.
+👉 **[results/DETAILED_LEADERBOARD.md](results/DETAILED_LEADERBOARD.md)** — the vLLM-benchmark-style
+detail view: server version, the literal serve command, context length, output-token cap, and
+per-concurrency-level p50/p95 TTFT and inter-token latency, not just the composite scores.
 👉 **[METHODOLOGY.md](METHODOLOGY.md)** — exactly how every number is measured, with real example
 commands and output.
 
@@ -227,6 +230,7 @@ dgx_spark_benchy/
 ├── generate_data.py        # generator-model -> larger diverse task pool JSON for any profile
 ├── leaderboard.py          # builds results/LEADERBOARD.md + .html from accumulated CSV results
 ├── model_wiki.py           # builds results/MODEL_WIKI.md — GB10 fit + recommendations + roadmap
+├── detailed_leaderboard.py # builds results/DETAILED_LEADERBOARD.md — server config + per-concurrency p50/p95 latency detail
 ├── quickbench.sh           # fast checks+eval+capacity screening pass for a new model candidate
 ├── METHODOLOGY.md          # how every number on the leaderboard is actually measured
 ├── profiles/

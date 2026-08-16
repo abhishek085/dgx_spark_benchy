@@ -384,6 +384,40 @@ Two things worth knowing about reading it:
   across every historical re-run, for the same reason -- mixing an old run's smallest-context
   number with a fresh run's largest-context number would silently misrepresent both.
 
+### The detailed leaderboard (added 2026-08-16) — one row per (model, profile, concurrency level)
+
+`detailed_leaderboard.py` builds `results/DETAILED_LEADERBOARD.md`, a companion to the main
+leaderboard for a different kind of question: not "which model should I pick" (that's LocalScore/
+Hermes Score's job) but "exactly how was that number produced" -- the vLLM build version, the
+literal `vllm serve` command, the configured context ceiling, the output-token cap each command
+was invoked with, and per-concurrency-level p50/p95 TTFT and inter-token latency (TPOT), not just
+a mean. Same "raw data first, presentation second" split as everything else here -- no new
+measurement beyond what `capacity`/`hermes` already run, just a new view, plus a handful of fields
+(server version, full command, output cap, TPOT, TTFT p95) that weren't being persisted to the CSV
+until this session and had to be added:
+
+- `spark_bench_plus.py`'s capacity/hermes worker already computed `tpot_ms` per request (via
+  `chat_stream`) but silently dropped it -- only `ttft_p50_ms` was ever persisted, no p95 for
+  either metric. Now persists `ttft_p95_ms`, `tpot_p50_ms`, `tpot_p95_ms` alongside the existing
+  `ttft_p50_ms`.
+- `ops/run_bench_loop.py` gained `write_server_config`, capturing the vLLM build version (queried
+  once per process, `docker exec ... python3 -c "import vllm; print(vllm.__version__)"`) and the
+  exact post-fixup `vllm serve` command line, persisted once per model launch.
+- `--max-tokens` (the output-token cap) is now persisted once per `capacity`/`hermes` invocation --
+  previously only used internally, never recorded as its own data point.
+
+One honest caveat: **VRAM peak reads `—` throughout, and not because it's unmeasured yet.**
+`GpuTelemetry`'s `nvidia-smi --query-gpu=memory.used,memory.total` reports `[N/A]` on this box --
+GB10's unified memory isn't exposed through nvidia-smi's normal discrete-GPU memory query, a
+hardware/driver limitation, not a bug in this project's instrumentation. Nothing to backfill by
+re-running; it would need a different measurement approach entirely (not investigated).
+
+Separately, **every other new column (server version, command line, output cap, TTFT p95, both
+TPOT percentiles) also reads `—` for any run that predates this session** -- these fields weren't
+in the CSV schema before, so there's nothing to compute them from retroactively, same situation as
+context-scaling's stability numbers needing a real re-run to appear. They populate the next time a
+model is actually re-benchmarked, not on the next `detailed_leaderboard.py --write` alone.
+
 ### "Best model for..." — one composite score can't answer every question
 
 Alongside LocalScore and Hermes Score, the leaderboard picks a winner for a handful of specific
