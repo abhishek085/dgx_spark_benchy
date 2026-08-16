@@ -171,6 +171,42 @@ def build_entries(rows):
         peak_tps_vals = [v for v in peak_tps_vals if v is not None]
         e["peak_decode_tps"] = max(peak_tps_vals) if peak_tps_vals else None
 
+        # Context-scaling series: decode_tps at each tested context size, scoped to the LATEST
+        # `speed` run's run_id only -- a label accumulates speed rows across every re-run same as
+        # capacity's coding_accuracy did (see that field's fix above), so without this scoping a
+        # smallest/largest-context comparison could silently mix an old run's number with a fresh
+        # one. Used to answer "does this model's speed hold up as context grows, or fall off a
+        # cliff" -- a different question from peak_decode_tps (fastest single number seen anywhere)
+        # or decode_tps (blended average across every command, not just this controlled sweep).
+        ctx_candidates = [(r["run_id"], r["timestamp"], int(_num(r["context"])), _num(r["value"]))
+                           for r in tier2_rows if r["metric"] == "decode_tps"
+                           and _num(r["context"]) is not None and _num(r["value"]) is not None]
+        e["context_scaling"] = []
+        e["ctx_stability_pct"] = None
+        if ctx_candidates:
+            latest_run_id = max(ctx_candidates, key=lambda c: c[1])[0]
+            series = sorted({(c[2], c[3]) for c in ctx_candidates if c[0] == latest_run_id})
+            e["context_scaling"] = series
+            if len(series) >= 2:
+                smallest_tps, largest_tps = series[0][1], series[-1][1]
+                e["ctx_stability_pct"] = (100.0 * largest_tps / smallest_tps) if smallest_tps else None
+
+        # Reasoning observed anywhere for this label -- not a single stored flag anywhere in the
+        # CSV (probe_is_reasoning's result isn't persisted), so derived empirically from any
+        # measured reasoning_ms/domain_reasoning_ms/reasoning_p50_ms > 200ms across ANY command.
+        # Deliberately checks every command, not just eval's domain_reasoning_ms -- confirmed
+        # directly that at least one label (nvidia-qwen36-27b-nvfp4) has reasoning_ms recorded on
+        # its checks/hermes rows but, for reasons not fully root-caused, no domain-level rows from
+        # its own eval run -- checking eval alone would misclassify it as non-reasoning.
+        reasoning_signal = False
+        for r in rs:
+            if r["metric"] in ("reasoning_ms", "domain_reasoning_ms", "reasoning_p50_ms"):
+                v = _num(r["value"])
+                if v is not None and v > 200:
+                    reasoning_signal = True
+                    break
+        e["is_reasoning_observed"] = reasoning_signal
+
         # Detailed single-stream numbers, previously computed but never surfaced past the
         # per-run markdown file -- TTFT/TPOT at the smallest tested context (best case), peak
         # prefill throughput (fastest prompt-processing seen).
@@ -420,6 +456,84 @@ def render_hermes(entries):
             f"**Largest model tested:** {largest['model']} "
             f"(~{largest['size_b']:.0f}B, score {largest['hermes_hermes_score']:.1f}) — the "
             f"highest-quality option this box can run.\n"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def render_context_scaling(entries):
+    """Does decode speed hold up as the prompt gets longer, or fall off a cliff? Different
+    question from peak_decode_tps (fastest single number seen anywhere, no matter the context)
+    or the Overall table's blended avg tok/s (mixes short and long-context readings together) --
+    this isolates the shape of the curve for each model specifically, scoped to its own most
+    recent `speed` sweep (see build_entries' context_scaling field for why that scoping matters).
+    Added 2026-08-16 per direct request: "as context size increases, which models stay stable and
+    which downgrade" -- plus a reasoning vs non-reasoning split, since hidden reasoning is a
+    plausible confound (a reasoning model's answer length, and therefore its measured decode
+    window, can vary by task independent of prompt length in a way a non-reasoning model's doesn't).
+    """
+    scaling_entries = [e for e in entries if e.get("ctx_stability_pct") is not None]
+    lines = [
+        "## Context scaling — does speed hold up as documents get longer?\n",
+        "*Same-model decode speed at its smallest vs. largest tested context, both from the same "
+        "`speed` sweep run (not mixed across old and new runs). `Stability` is "
+        "`100 × (tok/s at largest context) / (tok/s at smallest context)` — 100% means no "
+        "slowdown at all as the prompt grows; a low number means the model falls off hard on long "
+        "documents even though it might look fine on a short prompt. `Peak (any context)` is the "
+        "single fastest decode_tps ever recorded for this model at any context size, with no "
+        "quality filter — the honest answer to \"how fast can this thing go, period.\" "
+        "`reasoning?` is derived from whether any measured reasoning time was ever recorded for "
+        "this label (checks/eval/hermes commands), not a name guess.*\n",
+    ]
+    if not scaling_entries:
+        lines.append("_No models with multi-context `speed` sweeps recorded yet._\n")
+        return "\n".join(lines) + "\n"
+
+    lines += [
+        "| model | label | reasoning? | @ smallest ctx | @ largest ctx | stability | peak (any context) |",
+        "|---|---|:---:|---:|---:|---:|---:|",
+    ]
+    ranked = sorted(scaling_entries, key=lambda e: -(e["ctx_stability_pct"] or 0))
+    for e in ranked:
+        series = e["context_scaling"]
+        lo_ctx, lo_tps = series[0]
+        hi_ctx, hi_tps = series[-1]
+        # -nothink and thinking-on entries share the same `model` name -- confirmed directly this
+        # session that they can have wildly different stability curves (e.g.
+        # nvidia/Qwen3.6-27B-NVFP4: 80% thinking-off vs 20% thinking-on), so the label is not
+        # optional here the way it might look in a table that only ever has one row per model.
+        r_tag = "🧠 yes" if e["is_reasoning_observed"] else "no"
+        lines.append(
+            f"| {e['model'] or '—'} | {e['label']} | {r_tag} | {lo_tps:.0f} tok/s @{_fmt_context(lo_ctx)} | "
+            f"{hi_tps:.0f} tok/s @{_fmt_context(hi_ctx)} | {e['ctx_stability_pct']:.0f}% | "
+            f"{fmt(e.get('peak_decode_tps'), 0)} tok/s |"
+        )
+    lines.append("")
+
+    reasoning_group = [e["ctx_stability_pct"] for e in scaling_entries if e["is_reasoning_observed"]]
+    nonreasoning_group = [e["ctx_stability_pct"] for e in scaling_entries if not e["is_reasoning_observed"]]
+    if reasoning_group and nonreasoning_group:
+        r_avg = sum(reasoning_group) / len(reasoning_group)
+        nr_avg = sum(nonreasoning_group) / len(nonreasoning_group)
+        lines.append(
+            f"**Reasoning models average stability: {r_avg:.0f}%** (n={len(reasoning_group)}) vs. "
+            f"**non-reasoning models: {nr_avg:.0f}%** (n={len(nonreasoning_group)}) — "
+            + ("reasoning models degrade more at long context on this box.\n" if r_avg < nr_avg
+               else "no clear gap between the two groups on this box.\n")
+        )
+
+    most_stable = max(scaling_entries, key=lambda e: e["ctx_stability_pct"])
+    fastest_peak = max((e for e in entries if e.get("peak_decode_tps")),
+                        key=lambda e: e["peak_decode_tps"], default=None)
+    lines.append(
+        f"**Most stable at long context:** {most_stable['model']} ({most_stable['label']}) "
+        f"({most_stable['ctx_stability_pct']:.0f}% stability) — the pick for a harness that "
+        f"regularly hands over long documents, not just short prompts.  "
+    )
+    if fastest_peak:
+        lines.append(
+            f"**Fastest single-context peak (no quality filter):** {fastest_peak['model']} "
+            f"({fastest_peak['label']}) ({fastest_peak['peak_decode_tps']:.0f} tok/s) — the raw "
+            f"ceiling, irrespective of whether the answer was actually any good.\n"
         )
     return "\n".join(lines) + "\n"
 
@@ -889,6 +1003,7 @@ server and measured what happened.</p>
   <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
   <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
   <a href="#hermes" style="--dot: var(--cat-7)">Hermes</a>
+  <a href="#context-scaling" style="--dot: var(--cat-5)">Context scaling</a>
   <a href="#performance" style="--dot: var(--cat-4)">Performance</a>
   <a href="#telemetry" style="--dot: var(--cat-6)">Telemetry</a>
 </nav>
@@ -1016,6 +1131,31 @@ quickly it starts responding.</p>
 </table>
 </div>
 <p class="section-note">{hermes_callout}</p>
+</section>
+
+<section class="card" id="context-scaling" style="--accent: var(--cat-5)">
+<h2>Context scaling — does speed hold up as documents get longer?</h2>
+<p class="section-note">Same-model decode speed at its smallest vs. largest tested context, both
+from the same <code>speed</code> sweep run. <b>Stability</b> is
+100 × (tok/s at largest context) / (tok/s at smallest context) — 100% means no slowdown at all as
+the prompt grows; a low number means the model falls off hard on long documents even though it
+might look fine on a short prompt. <b>Peak</b> is the single fastest decode_tps ever recorded for
+this model at any context size, no quality filter. <b>reasoning?</b> is derived from whether any
+measured reasoning time was ever recorded for this label, not a name guess — note that a
+reasoning-capable model's thinking-ON and thinking-OFF entries can have very different stability
+curves, so check the label, not just the model name.</p>
+<div class="table-scroll">
+<table>
+<thead><tr>
+  <th>model</th><th>label</th><th>reasoning?</th><th>@ smallest ctx</th><th>@ largest ctx</th>
+  <th>stability</th><th>peak (any context)</th>
+</tr></thead>
+<tbody>
+{context_scaling_rows}
+</tbody>
+</table>
+</div>
+<p class="section-note">{context_scaling_callout}</p>
 </section>
 
 <section class="card" id="performance" style="--accent: var(--cat-4)">
@@ -1312,6 +1452,53 @@ def render_html(entries, csv_name):
         else:
             hermes_callout = ""
 
+    scaling_entries = [e for e in entries if e.get("ctx_stability_pct") is not None]
+    context_scaling_rows = []
+    scaling_ranked = sorted(scaling_entries, key=lambda e: -(e["ctx_stability_pct"] or 0))
+    for e in scaling_ranked:
+        series = e["context_scaling"]
+        lo_ctx, lo_tps = series[0]
+        hi_ctx, hi_tps = series[-1]
+        r_tag = "🧠 yes" if e["is_reasoning_observed"] else "no"
+        context_scaling_rows.append(
+            f"<tr>"
+            f"<td class=\"model\">{html.escape(e['model'] or '—')}</td>"
+            f"<td>{html.escape(e['label'])}</td>"
+            f"<td>{r_tag}</td>"
+            f"<td>{lo_tps:.0f} tok/s @{html.escape(_fmt_context(lo_ctx))}</td>"
+            f"<td>{hi_tps:.0f} tok/s @{html.escape(_fmt_context(hi_ctx))}</td>"
+            f"<td>{e['ctx_stability_pct']:.0f}%</td>"
+            f"<td>{_hfmt(e.get('peak_decode_tps'), 0)}</td>"
+            f"</tr>"
+        )
+    if not context_scaling_rows:
+        context_scaling_callout = "No models with multi-context <code>speed</code> sweeps recorded yet."
+    else:
+        reasoning_group = [e["ctx_stability_pct"] for e in scaling_entries if e["is_reasoning_observed"]]
+        nonreasoning_group = [e["ctx_stability_pct"] for e in scaling_entries if not e["is_reasoning_observed"]]
+        most_stable = max(scaling_entries, key=lambda e: e["ctx_stability_pct"])
+        fastest_peak = max((e for e in entries if e.get("peak_decode_tps")),
+                            key=lambda e: e["peak_decode_tps"], default=None)
+        parts = []
+        if reasoning_group and nonreasoning_group:
+            r_avg = sum(reasoning_group) / len(reasoning_group)
+            nr_avg = sum(nonreasoning_group) / len(nonreasoning_group)
+            parts.append(
+                f"<b>Reasoning models average stability: {r_avg:.0f}%</b> (n={len(reasoning_group)}) "
+                f"vs. <b>non-reasoning: {nr_avg:.0f}%</b> (n={len(nonreasoning_group)})."
+            )
+        parts.append(
+            f"<b>Most stable at long context:</b> {html.escape(most_stable['model'])} "
+            f"({html.escape(most_stable['label'])}) ({most_stable['ctx_stability_pct']:.0f}%)."
+        )
+        if fastest_peak:
+            parts.append(
+                f"<b>Fastest single-context peak (no quality filter):</b> "
+                f"{html.escape(fastest_peak['model'])} ({html.escape(fastest_peak['label'])}) "
+                f"({fastest_peak['peak_decode_tps']:.0f} tok/s)."
+            )
+        context_scaling_callout = " ".join(parts)
+
     perf_rows = []
     for e in ranked:
         gpu_util_s = f"{e['gpu_util']:.2f}" if e.get("gpu_util") is not None else '<span class="na">—</span>'
@@ -1391,6 +1578,9 @@ def render_html(entries, csv_name):
         hermes_rows="\n".join(hermes_rows) if hermes_rows else
             '<tr><td colspan="7"><span class="na">no hermes benchmark runs recorded yet</span></td></tr>',
         hermes_callout=hermes_callout,
+        context_scaling_rows="\n".join(context_scaling_rows) if context_scaling_rows else
+            '<tr><td colspan="7"><span class="na">no multi-context speed sweeps recorded yet</span></td></tr>',
+        context_scaling_callout=context_scaling_callout,
         perf_rows="\n".join(perf_rows), telemetry_rows="\n".join(telemetry_rows))
 
 
@@ -1422,6 +1612,7 @@ def main():
         render_overall(entries),
         render_orchestrator(entries),
         render_hermes(entries),
+        render_context_scaling(entries),
     ])
     print(text)
 

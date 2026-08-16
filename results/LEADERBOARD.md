@@ -106,3 +106,30 @@ _generated from `results/spark_bench_plus.csv`, 15 labeled run(s)_
 **Smallest model that's actually good enough (70+/100):** google/gemma-4-12B-it (~12B, score 79.0) — the one to reach for if you're tight on memory.  
 **Largest model tested:** nvidia/Gemma-4-31B-IT-NVFP4 (~31B, score 80.6) — the highest-quality option this box can run.
 
+
+## Context scaling — does speed hold up as documents get longer?
+
+*Same-model decode speed at its smallest vs. largest tested context, both from the same `speed` sweep run (not mixed across old and new runs). `Stability` is `100 × (tok/s at largest context) / (tok/s at smallest context)` — 100% means no slowdown at all as the prompt grows; a low number means the model falls off hard on long documents even though it might look fine on a short prompt. `Peak (any context)` is the single fastest decode_tps ever recorded for this model at any context size, with no quality filter — the honest answer to "how fast can this thing go, period." `reasoning?` is derived from whether any measured reasoning time was ever recorded for this label (checks/eval/hermes commands), not a name guess.*
+
+| model | label | reasoning? | @ smallest ctx | @ largest ctx | stability | peak (any context) |
+|---|---|:---:|---:|---:|---:|---:|
+| RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | no | 12 tok/s @3K tokens | 12 tok/s @60K tokens | 96% | 210 tok/s |
+| poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | no | 17 tok/s @3K tokens | 16 tok/s @15K tokens | 96% | 17 tok/s |
+| google/gemma-4-12B-it | google-gemma-4-12b-it | no | 7 tok/s @4K tokens | 7 tok/s @129K tokens | 91% | 8 tok/s |
+| nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | no | 7 tok/s @4K tokens | 6 tok/s @64K tokens | 91% | 7 tok/s |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | 🧠 yes | 78 tok/s @4K tokens | 70 tok/s @133K tokens | 90% | 87 tok/s |
+| LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | no | 33 tok/s @4K tokens | 29 tok/s @66K tokens | 87% | 33 tok/s |
+| google/gemma-4-E4B-it | google-gemma-4-e4b-it | no | 19 tok/s @4K tokens | 16 tok/s @64K tokens | 86% | 19 tok/s |
+| nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | no | 29 tok/s @4K tokens | 25 tok/s @129K tokens | 84% | 30 tok/s |
+| unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4-nothink | 🧠 yes | 11 tok/s @3K tokens | 9 tok/s @124K tokens | 81% | 11 tok/s |
+| nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4-nothink | 🧠 yes | 12 tok/s @3K tokens | 9 tok/s @124K tokens | 80% | 12 tok/s |
+| unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | 🧠 yes | 10 tok/s @3K tokens | 2 tok/s @124K tokens | 22% | 10 tok/s |
+| nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | 🧠 yes | 10 tok/s @3K tokens | 2 tok/s @124K tokens | 20% | 10 tok/s |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 🧠 yes | 64 tok/s @4K tokens | 12 tok/s @133K tokens | 19% | 85 tok/s |
+| unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 🧠 yes | 58 tok/s @3K tokens | 8 tok/s @124K tokens | 13% | 58 tok/s |
+
+**Reasoning models average stability: 46%** (n=7) vs. **non-reasoning models: 90%** (n=7) — reasoning models degrade more at long context on this box.
+
+**Most stable at long context:** RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (96% stability) — the pick for a harness that regularly hands over long documents, not just short prompts.  
+**Fastest single-context peak (no quality filter):** RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (210 tok/s) — the raw ceiling, irrespective of whether the answer was actually any good.
+

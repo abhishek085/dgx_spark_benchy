@@ -360,6 +360,30 @@ entirely different presentation of the same models, all without re-running a sin
 with how a score is calculated, the fix is almost always in `leaderboard.py` or `eval_scenarios.py`,
 not in re-testing.
 
+### Context scaling (added 2026-08-16) — a fourth question the composite scores can't answer
+
+None of LocalScore, Hermes Score, or peak/average decode tok/s answer "does this specific model
+stay fast as the prompt gets longer, or fall off a cliff" — LocalScore doesn't measure speed at
+long context at all, and both decode-tok/s numbers blend every context size tested into one
+average, hiding the shape of the curve. Added as its own leaderboard section (`Context scaling`)
+built directly from the same `speed` command's context probe already described above — no new
+measurement, just a new *view*: each model's decode_tps at its smallest vs. largest tested
+context, `stability = 100 × (tok/s at largest) / (tok/s at smallest)`, and a reasoning vs.
+non-reasoning split (reasoning-observed derived from whether any reasoning_ms was ever recorded
+for that label, across any command — not a name guess).
+
+Two things worth knowing about reading it:
+- **A reasoning model's thinking-ON and thinking-OFF entries can have very different stability
+  curves under the exact same model weights** — confirmed directly: `nvidia/Qwen3.6-27B-NVFP4`'s
+  `-nothink` entry holds 80% stability while its thinking-on default entry collapses to 20%, and
+  the same split shows up for `unsloth/Qwen3.8-27B-NVFP4` (81% vs. 22%). The table shows `label`
+  alongside `model` specifically because of this — two rows can share a model name and still tell
+  a completely different story.
+- **The scoping fix that mattered for `coding_accuracy` (see above) applies here too**: a label's
+  context-scaling numbers are scoped to its single latest `speed` run's `run_id`, not pooled
+  across every historical re-run, for the same reason -- mixing an old run's smallest-context
+  number with a fresh run's largest-context number would silently misrepresent both.
+
 ### "Best model for..." — one composite score can't answer every question
 
 Alongside LocalScore and Hermes Score, the leaderboard picks a winner for a handful of specific

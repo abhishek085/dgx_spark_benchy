@@ -365,6 +365,7 @@ server and measured what happened.</p>
   <a href="#overall" style="--dot: var(--cat-3)">Overall quality</a>
   <a href="#capacity" style="--dot: var(--cat-2)">Concurrency</a>
   <a href="#hermes" style="--dot: var(--cat-7)">Hermes</a>
+  <a href="#context-scaling" style="--dot: var(--cat-5)">Context scaling</a>
   <a href="#performance" style="--dot: var(--cat-4)">Performance</a>
   <a href="#telemetry" style="--dot: var(--cat-6)">Telemetry</a>
 </nav>
@@ -582,6 +583,44 @@ quickly it starts responding.</p>
 </table>
 </div>
 <p class="section-note"><b>Smallest model that's actually good enough (70+/100):</b> google/gemma-4-12B-it (~12B, score 79.0) — the one to reach for if you're tight on memory. <b>Largest model tested:</b> nvidia/Gemma-4-31B-IT-NVFP4 (~31B, score 80.6) — the highest-quality option this box can run.</p>
+</section>
+
+<section class="card" id="context-scaling" style="--accent: var(--cat-5)">
+<h2>Context scaling — does speed hold up as documents get longer?</h2>
+<p class="section-note">Same-model decode speed at its smallest vs. largest tested context, both
+from the same <code>speed</code> sweep run. <b>Stability</b> is
+100 × (tok/s at largest context) / (tok/s at smallest context) — 100% means no slowdown at all as
+the prompt grows; a low number means the model falls off hard on long documents even though it
+might look fine on a short prompt. <b>Peak</b> is the single fastest decode_tps ever recorded for
+this model at any context size, no quality filter. <b>reasoning?</b> is derived from whether any
+measured reasoning time was ever recorded for this label, not a name guess — note that a
+reasoning-capable model's thinking-ON and thinking-OFF entries can have very different stability
+curves, so check the label, not just the model name.</p>
+<div class="table-scroll">
+<table>
+<thead><tr>
+  <th>model</th><th>label</th><th>reasoning?</th><th>@ smallest ctx</th><th>@ largest ctx</th>
+  <th>stability</th><th>peak (any context)</th>
+</tr></thead>
+<tbody>
+<tr><td class="model">RedHatAI/Muse-Glimmer-30B-NVFP4</td><td>muse-glimmer-30b-nvfp4</td><td>no</td><td>12 tok/s @3K tokens</td><td>12 tok/s @60K tokens</td><td>96%</td><td><span class="score">210</span></td></tr>
+<tr><td class="model">poolside/Laguna-S-2.1-NVFP4</td><td>poolside-laguna-s-21-nvfp4</td><td>no</td><td>17 tok/s @3K tokens</td><td>16 tok/s @15K tokens</td><td>96%</td><td><span class="score">17</span></td></tr>
+<tr><td class="model">google/gemma-4-12B-it</td><td>google-gemma-4-12b-it</td><td>no</td><td>7 tok/s @4K tokens</td><td>7 tok/s @129K tokens</td><td>91%</td><td><span class="score">8</span></td></tr>
+<tr><td class="model">nvidia/Gemma-4-31B-IT-NVFP4</td><td>nvidia-gemma-4-31b-it-nvfp4</td><td>no</td><td>7 tok/s @4K tokens</td><td>6 tok/s @64K tokens</td><td>91%</td><td><span class="score">7</span></td></tr>
+<tr><td class="model">nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4</td><td>nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4</td><td>🧠 yes</td><td>78 tok/s @4K tokens</td><td>70 tok/s @133K tokens</td><td>90%</td><td><span class="score">87</span></td></tr>
+<tr><td class="model">LiquidAI/LFM2.5-2.6B</td><td>liquidai-lfm25-26b</td><td>no</td><td>33 tok/s @4K tokens</td><td>29 tok/s @66K tokens</td><td>87%</td><td><span class="score">33</span></td></tr>
+<tr><td class="model">google/gemma-4-E4B-it</td><td>google-gemma-4-e4b-it</td><td>no</td><td>19 tok/s @4K tokens</td><td>16 tok/s @64K tokens</td><td>86%</td><td><span class="score">19</span></td></tr>
+<tr><td class="model">nvidia/Gemma-4-26B-A4B-NVFP4</td><td>nvidia-gemma-4-26b-a4b-nvfp4</td><td>no</td><td>29 tok/s @4K tokens</td><td>25 tok/s @129K tokens</td><td>84%</td><td><span class="score">30</span></td></tr>
+<tr><td class="model">unsloth/Qwen3.8-27B-NVFP4</td><td>unsloth-qwen38-27b-nvfp4-nothink</td><td>🧠 yes</td><td>11 tok/s @3K tokens</td><td>9 tok/s @124K tokens</td><td>81%</td><td><span class="score">11</span></td></tr>
+<tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4-nothink</td><td>🧠 yes</td><td>12 tok/s @3K tokens</td><td>9 tok/s @124K tokens</td><td>80%</td><td><span class="score">12</span></td></tr>
+<tr><td class="model">unsloth/Qwen3.8-27B-NVFP4</td><td>unsloth-qwen38-27b-nvfp4</td><td>🧠 yes</td><td>10 tok/s @3K tokens</td><td>2 tok/s @124K tokens</td><td>22%</td><td><span class="score">10</span></td></tr>
+<tr><td class="model">nvidia/Qwen3.6-27B-NVFP4</td><td>nvidia-qwen36-27b-nvfp4</td><td>🧠 yes</td><td>10 tok/s @3K tokens</td><td>2 tok/s @124K tokens</td><td>20%</td><td><span class="score">10</span></td></tr>
+<tr><td class="model">nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4</td><td>nemotron-3.5-lightning-30b-a3b-nvfp4</td><td>🧠 yes</td><td>64 tok/s @4K tokens</td><td>12 tok/s @133K tokens</td><td>19%</td><td><span class="score">85</span></td></tr>
+<tr><td class="model">unsloth/Qwen3.6-35B-A3B-NVFP4</td><td>unsloth-qwen36-35b-a3b-nvfp4</td><td>🧠 yes</td><td>58 tok/s @3K tokens</td><td>8 tok/s @124K tokens</td><td>13%</td><td><span class="score">58</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="section-note"><b>Reasoning models average stability: 46%</b> (n=7) vs. <b>non-reasoning: 90%</b> (n=7). <b>Most stable at long context:</b> RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (96%). <b>Fastest single-context peak (no quality filter):</b> RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (210 tok/s).</p>
 </section>
 
 <section class="card" id="performance" style="--accent: var(--cat-4)">
