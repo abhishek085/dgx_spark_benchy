@@ -53,26 +53,37 @@ commands and output.
 
 ## Latest results
 
-12 models benchmarked so far on this box. Right now:
+15 models benchmarked so far on this box (the leaderboard shows one row per model — publisher
+duplicates of the same underlying release, and lower-scoring `-nothink`/`-boosted` serving
+variants, are folded into whichever scored highest for that variant; a reasoning model's
+thinking-on and thinking-off entries are always kept as separate rows, since those are genuinely
+different, both-real ways to run it). Right now:
 
-- **🏆 No.1 overall quality:** `nvidia/Gemma-4-26B-A4B-NVFP4` — LocalScore 71.8/100
-- **🤖 No.1 for a personal-agent harness:** `nvidia/Gemma-4-26B-A4B-NVFP4` — Hermes Score 85.1/100
-  (same model leads both right now)
+- **🏆 No.1 overall quality:** `nvidia/Qwen3.6-35B-A3B-NVFP4` (thinking disabled) — LocalScore 92.0/100
+- **🤖 No.1 for a personal-agent harness:** `nvidia/Qwen3.6-27B-NVFP4` (thinking disabled) — Hermes Score 82.1/100
 
-Most recently added: **`meta-models`'s Muse-Glimmer-30B** (as the `RedHatAI/Muse-Glimmer-30B-NVFP4`
-quant — no official NVFP4 release exists yet) and **`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`**
-(served with its DSpark speculative-decoding draft model). Headlines from that pair:
+**Methodology headline (2026-08-16):** a transcript-first audit found that three models —
+`RedHatAI/Muse-Glimmer-30B-NVFP4`, `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`, and
+`nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4` — were all silently scoring near-zero on
+plain-text-graded domains (`instruction`, `structured`, and others) despite frequently getting the
+actual task right. The cause: each model reasons visibly before answering, but had no matching
+vLLM reasoning-parser configured, so that visible chain-of-thought text was landing in the graded
+answer instead of being separated out — a correct final answer buried in a wall of reasoning still
+fails an "output ONLY X" check. Two of the three (both Nemotrons) had a real fix available — vLLM
+ships an official `nemotron_v3` parser this project simply wasn't pointed at; the third
+(Muse-Glimmer, a fully custom chat template with no matching vLLM parser at all) got a harness-side
+text-split workaround instead. Results after fixing and re-running:
 
-- Nemotron-3.5-Lightning lands 2nd overall (LocalScore 69.7) but only 8th on Hermes Score (58.4) —
-  strong on the general 22-task eval, weaker on the harder Hermes-shaped agent task set. DSpark
-  speculative decoding works cleanly on GB10 (~65-70% draft acceptance).
-- Muse-Glimmer is the fastest raw decoder on the whole board (210 tok/s) and now handles 32
-  concurrent tool-chain/coding/chat sessions without breaking, but its verbose reasoning channel
-  before every answer still tanks responsiveness (0/100 in the Overall table) — worth reading the
-  full writeup before picking it for a latency-sensitive harness. Its DFlash speculative decoding
-  currently crashes on GB10 (open upstream bug,
-  [vllm-project/vllm#51655](https://github.com/vllm-project/vllm/pull/51655)) so its numbers are
-  without speculative decoding.
+| model | Quality before → after | LocalScore before → after |
+|---|---|---|
+| Nemotron-3-Nano-30B-A3B | 33.3 → 63.6 | 60.9 → **80.7** |
+| Nemotron-3.5-Lightning-30B-A3B | 41.7 → 63.4 | 66.6 → 77.1 |
+| Muse-Glimmer-30B (custom template, `*` caveat) | 34.8 → 63.9 | 40.8 → 54.2 |
+
+All three still cap out on `tool_use`/`multi_step`/`autonomous_planning` — no vLLM tool-call-parser
+exists for either model family in this build, a separate, still-open gap. Full writeup, including
+how each was found and confirmed via raw transcripts, is in
+[METHODOLOGY.md](METHODOLOGY.md).
 
 Full numbers, the "best model for X" breakdown, and the complete methodology are on the
 [live leaderboard](https://abhishek085.github.io/dgx_spark_benchy/) — this section is just a

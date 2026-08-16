@@ -29,6 +29,19 @@ DEFAULT_OUT = os.path.join(HERE, "results", "LEADERBOARD.md")
 DEFAULT_HTML_OUT = os.path.join(HERE, "results", "LEADERBOARD.html")
 LOGO_PATH = os.path.join(HERE, "assets", "logo.svg")
 
+# Labels with a known measurement caveat, marked with a "*" wherever the model name appears in a
+# ranking table -- not a general mechanism, just this one confirmed case (2026-08-16) rather than
+# a speculative framework for hypothetical future ones.
+KNOWN_CAVEATS = {
+    "muse-glimmer-30b-nvfp4":
+        "No vLLM-compatible tool-call/reasoning parser exists for this model's custom \"Onyx "
+        "ATEM\" chat template -- confirmed 2026-08-16, no matching vLLM plugin available. A "
+        "harness-side workaround (spark_bench_plus.py's chat_stream) strips its raw reasoning "
+        "text before grading, which should help plain-text domains, but its tool calls are also "
+        "raw text that never reaches vLLM's tool_calls field, so tool-use-dependent numbers "
+        "specifically may still understate this model's real capability. See METHODOLOGY.md.",
+}
+
 # Validated 8-slot categorical palette (light, dark) -- CVD-safe adjacent-pair ordering, see
 # dataviz skill's references/palette.md. Used for section accents and "Best for..." badges;
 # never cycled within one chart/table, only reused across unrelated section headers.
@@ -231,11 +244,26 @@ def build_entries(rows):
         # close to a single-user "can it actually write correct code" reading as capacity data
         # gets, deliberately excluding what happens to accuracy under load (that's what the
         # capacity ceiling numbers are for).
-        coding_rows = [(int(r["concurrency"]), _num(r["value"])) for r in rs
-                       if r["cmd"] == "capacity" and r["profile_or_workload"] == "coding_agent"
-                       and r["metric"] == "accuracy" and _num(r["value"]) is not None
-                       and str(r["concurrency"]).isdigit()]
-        e["coding_accuracy"] = (min(coding_rows, key=lambda c: c[0])[1] * 100) if coding_rows else None
+        #
+        # Scoped to the latest capacity run's run_id -- a label accumulates rows across every
+        # re-run of this model, and re-running always re-tests concurrency=1, so without this
+        # scoping min() over (concurrency, accuracy) ties on concurrency across runs and Python's
+        # min() keeps the FIRST (i.e. oldest, since the CSV is append-only) match. Confirmed this
+        # silently showed a fresh 100%-accuracy run as 0% (nvidia/Qwen3.6-27B-NVFP4, stale July
+        # row) and a fresh 0% run as 100% (nvidia/Qwen3.6-35B-A3B-NVFP4, the very model this
+        # picked as the board's "Best at coding" winner) after the 2026-08-15 methodology_v2
+        # re-score gave every model a new capacity run alongside its old ones.
+        coding_candidates = [(r["run_id"], r["timestamp"], int(r["concurrency"]), _num(r["value"]))
+                              for r in rs
+                              if r["cmd"] == "capacity" and r["profile_or_workload"] == "coding_agent"
+                              and r["metric"] == "accuracy" and _num(r["value"]) is not None
+                              and str(r["concurrency"]).isdigit()]
+        if coding_candidates:
+            latest_run_id = max(coding_candidates, key=lambda c: c[1])[0]
+            latest_rows = [(c[2], c[3]) for c in coding_candidates if c[0] == latest_run_id]
+            e["coding_accuracy"] = min(latest_rows, key=lambda c: c[0])[1] * 100
+        else:
+            e["coding_accuracy"] = None
 
         # Load time (see ops/run_bench_loop.py's write_load_time) -- how long from `vllm serve`
         # to answering, the real cold-start cost of switching to this model.
@@ -245,6 +273,46 @@ def build_entries(rows):
 
         entries.append(e)
     return entries
+
+
+def _base_model_name(model):
+    """Strip the publisher/org prefix (e.g. "nvidia/Qwen3.6-35B-A3B-NVFP4" -> "Qwen3.6-35B-A3B-NVFP4")
+    so different publishers' releases of the same underlying model, and different serving variants
+    of the same release (-nothink, -boosted), are recognized as the same base model."""
+    if not model:
+        return model
+    return model.split("/", 1)[-1]
+
+
+def _thinking_variant(label):
+    """"nothink" if this label is a hidden-reasoning-disabled entry (label ends "-nothink",
+    including "-boosted-nothink"), else "thinking" -- covers both the model's real default
+    behavior and any "-boosted"-style tuning of it. Thinking-on and thinking-off are genuinely
+    different, both-real ways to run a reasoning model (2026-08-14 methodology note), so dedup
+    must never collapse them into each other even though everything else about dedup should
+    collapse near-duplicates of the SAME variant."""
+    return "nothink" if label.endswith("-nothink") else "thinking"
+
+
+def dedup_by_base_model(entries):
+    """Keep only the highest-LocalScore entry per (base model name, thinking variant) -- when the
+    same underlying model shows up more than once at the SAME thinking variant (different
+    publisher, e.g. nvidia/ vs unsloth/ of the same release; or a redundant -boosted tuning of the
+    same variant), only the best-scoring one is shown on the leaderboard. Explicitly does NOT
+    collapse a model's thinking-on entry into its -nothink entry, or vice versa -- those are kept
+    as separate rows on purpose (2026-08-16 instruction), since for a reasoning model they're
+    different real configurations with genuinely different scores, not duplicates of each other.
+    A display-time filter here, not a change to the underlying CSV, so nothing measured is lost,
+    just not all shown at once."""
+    best = {}
+    for e in entries:
+        key = (_base_model_name(e["model"]), _thinking_variant(e["label"]))
+        score = e["localscore"] if e["localscore"] is not None else -1.0
+        cur = best.get(key)
+        cur_score = (cur["localscore"] if cur and cur["localscore"] is not None else -1.0)
+        if cur is None or score > cur_score:
+            best[key] = e
+    return list(best.values())
 
 
 def fmt(v, digits=1):
@@ -267,12 +335,21 @@ def render_overall(entries):
         "|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     ranked = sorted(entries, key=lambda e: (e["localscore"] is None, -(e["localscore"] or 0)))
+    caveat_labels = []
     for e in ranked:
+        star = ""
+        if e["label"] in KNOWN_CAVEATS:
+            star = "*"
+            caveat_labels.append(e["label"])
         lines.append(
-            f"| {e['model'] or '—'} | {e['label']} | {fmt(e['localscore'])} | {fmt(e['quality'])} | "
+            f"| {e['model'] or '—'}{star} | {e['label']} | {fmt(e['localscore'])} | {fmt(e['quality'])} | "
             f"{fmt(e['reliability'])} | {fmt(e['efficiency'])} | {fmt(e['responsiveness'])} | "
             f"{fmt(e['decode_tps'])} | {e['timestamp']} |"
         )
+    if caveat_labels:
+        lines.append("")
+        for lbl in caveat_labels:
+            lines.append(f"\\* {KNOWN_CAVEATS[lbl]}")
     return "\n".join(lines) + "\n"
 
 
@@ -895,6 +972,7 @@ best case — that peak number is what <a href="#best-for">Best model for → Fa
 </tbody>
 </table>
 </div>
+{overall_caveats_html}
 </section>
 
 <section class="card" id="capacity" style="--accent: var(--cat-2)">
@@ -1152,14 +1230,20 @@ def render_html(entries, csv_name):
     )
 
     overall_rows = []
+    overall_caveats = []
     overall_ranked = sorted(entries, key=lambda e: (e["localscore"] is None, -(e["localscore"] or 0)))
     for i, e in enumerate(overall_ranked):
         row_cls = ' class="rank1"' if i == 0 and e["status"] == "complete" else ""
         status_s = ('<span class="pill pill-good">complete</span>' if e["status"] == "complete"
                     else '<span class="pill pill-warning">partial</span>')
+        star = ""
+        if e["label"] in KNOWN_CAVEATS:
+            star = ('<span class="th-tip" tabindex="0">*<span class="tip-icon"></span>'
+                     f'<span class="tip-text">{html.escape(KNOWN_CAVEATS[e["label"]])}</span></span>')
+            overall_caveats.append(e["label"])
         overall_rows.append(
             f"<tr{row_cls}>"
-            f"<td class=\"model\">{html.escape(e['model'] or '—')}</td>"
+            f"<td class=\"model\">{html.escape(e['model'] or '—')}{star}</td>"
             f"<td>{html.escape(e['label'])}</td>"
             f"<td>{status_s}</td>"
             f"<td>{_hfmt(e['localscore'])}</td>"
@@ -1171,6 +1255,11 @@ def render_html(entries, csv_name):
             f"<td>{html.escape(e['timestamp'][:10])}</td>"
             f"</tr>"
         )
+
+    overall_caveats_html = ""
+    if overall_caveats:
+        items = "".join(f"<li>* {html.escape(KNOWN_CAVEATS[lbl])}</li>" for lbl in overall_caveats)
+        overall_caveats_html = f'<ul class="section-note" style="margin-top:0.5em">{items}</ul>'
 
     orchestrator_rows = []
     orch_ranked = sorted(entries, key=lambda e: -(e["ceilings"].get("orchestrator") or -1))
@@ -1297,7 +1386,8 @@ def render_html(entries, csv_name):
         csv_name=html.escape(csv_name), n=len(entries),
         champion_cards=champion_cards, compare_note=compare_note,
         best_for_cards="\n".join(best_for_cards), stats_panels=stats_panels,
-        overall_rows="\n".join(overall_rows), orchestrator_rows="\n".join(orchestrator_rows),
+        overall_rows="\n".join(overall_rows), overall_caveats_html=overall_caveats_html,
+        orchestrator_rows="\n".join(orchestrator_rows),
         hermes_rows="\n".join(hermes_rows) if hermes_rows else
             '<tr><td colspan="7"><span class="na">no hermes benchmark runs recorded yet</span></td></tr>',
         hermes_callout=hermes_callout,
@@ -1321,6 +1411,7 @@ def main():
     if not entries:
         print("no labeled runs found in CSV.")
         return
+    entries = dedup_by_base_model(entries)
 
     csv_name = os.path.relpath(args.csv, HERE)
     text = "\n".join([

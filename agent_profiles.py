@@ -332,8 +332,18 @@ def _grader_from_json_spec(spec):
     args = spec.get("grader_args", {})
     if gtype == "keyword":
         kws = [k.lower() for k in args.get("keywords", [])]
+        # Confirmed directly this session: a flat any() treats a keyword list as
+        # interchangeable synonyms, which is wrong whenever the list is actually multiple
+        # independent required facts (e.g. an email task requiring BOTH the subject line AND
+        # the topic it must cover) -- a response nailing just one of two required facts still
+        # scored full credit. match_mode="all" (opt-in per task, default stays "any" for
+        # genuinely-alternative keyword lists, e.g. any ONE of several acceptable example facts
+        # for an open-ended "tell me an interesting fact" prompt) requires every keyword present.
+        require_all = args.get("match_mode") == "all"
         def g(text, tool_calls):
-            return 1.0 if any(k in text.lower() for k in kws) else 0.0
+            t = text.lower()
+            hits = [k in t for k in kws]
+            return (1.0 if all(hits) else 0.0) if require_all else (1.0 if any(hits) else 0.0)
         return g
     if gtype == "tool_sequence":
         order = args.get("tools_in_order", [])

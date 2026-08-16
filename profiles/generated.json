@@ -466,7 +466,8 @@
         "keywords": [
           "Project Update",
           "Orion module"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -624,7 +625,8 @@
         "keywords": [
           "reschedule",
           "reminder"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -733,7 +735,8 @@
         "keywords": [
           "Project Update",
           "Orion module"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -891,7 +894,8 @@
         "keywords": [
           "reschedule",
           "reminder"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -1000,7 +1004,8 @@
         "keywords": [
           "Project Update",
           "Orion module"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -1158,7 +1163,8 @@
         "keywords": [
           "reschedule",
           "reminder"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3137,7 +3143,8 @@
           "tortoise",
           "hare",
           "race"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3155,7 +3162,8 @@
           "reminder",
           "meeting",
           "tomorrow"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3223,7 +3231,8 @@
           "tortoise",
           "hare",
           "race"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3241,7 +3250,8 @@
           "reminder",
           "meeting",
           "tomorrow"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3308,7 +3318,8 @@
         "keywords": [
           "Remind",
           "water"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3458,7 +3469,8 @@
         "keywords": [
           "Remind",
           "water"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3608,7 +3620,8 @@
         "keywords": [
           "weather",
           "today"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3623,8 +3636,7 @@
       "grader_type": "keyword",
       "grader_args": {
         "keywords": [
-          "cat",
-          "joke"
+          "cat"
         ]
       }
     },
@@ -3642,7 +3654,8 @@
         "keywords": [
           "photosynthesis",
           "plants"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3659,7 +3672,8 @@
         "keywords": [
           "reminder",
           "dentist"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3674,8 +3688,7 @@
       "grader_type": "keyword",
       "grader_args": {
         "keywords": [
-          "French",
-          "thank you"
+          "merci"
         ]
       }
     },
@@ -3691,8 +3704,8 @@
       "grader_type": "keyword",
       "grader_args": {
         "keywords": [
-          "total",
-          "cost"
+          "8.70",
+          "8.7"
         ]
       }
     },
@@ -3817,7 +3830,8 @@
           "renewable",
           "2024",
           "trends"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -3835,7 +3849,8 @@
           "renewable",
           "2024",
           "trends"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -4202,7 +4217,8 @@
         "keywords": [
           "reminder",
           "set"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -4471,7 +4487,8 @@
         "keywords": [
           "reminder",
           "set"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -4994,7 +5011,8 @@
           "schedule",
           "updated",
           "confirmed"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {
@@ -5125,7 +5143,8 @@
           "schedule",
           "updated",
           "confirmed"
-        ]
+        ],
+        "match_mode": "all"
       }
     },
     {

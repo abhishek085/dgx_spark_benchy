@@ -123,21 +123,35 @@ class Ctx:
 # OpenAI-compatible streaming client
 # --------------------------------------------------------------------------- #
 
-def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools=None, timeout=300):
+def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools=None, timeout=300,
+                 enable_thinking=True):
     body = {"model": model, "messages": messages, "temperature": temperature,
             "max_tokens": max_tokens, "stream": True,
             "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
+    if not enable_thinking:
+        # vLLM's Qwen3-family chat template reads this to skip the hidden reasoning pass
+        # entirely -- confirmed via the model's own docs ("Thinking mode is on by default and
+        # can be disabled per request"). Only meaningful for reasoning-capable models; harmless
+        # no-op passthrough field for anything else.
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     url = endpoint.rstrip("/") + "/chat/completions"
     key = os.environ.get("SPARK_BENCH_API_KEY") or os.environ.get("OPENAI_API_KEY") or "none"
     req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                   headers={"Content-Type": "application/json",
                                            "Authorization": f"Bearer {key}"})
     t0 = time.perf_counter()
-    ttft = None
-    text_parts, tool_frags = [], []
+    ttft = None          # time to first CONTENT/tool_call token (unchanged meaning -- kept for
+                          # every existing formula that reads it, e.g. Responsiveness)
+    t_first_any = None   # time to first token of ANY kind (reasoning or content/tool_call) --
+                          # the true prefill+queue boundary. Confirmed directly against vLLM's
+                          # own protocol source (chat_completion/protocol.py) that its UsageInfo
+                          # has no completion_tokens_details.reasoning_tokens breakdown, so a
+                          # reasoning/decode split has to be measured client-side from the
+                          # stream, not read off a server-provided field.
+    text_parts, tool_frags, reasoning_parts = [], [], []
     usage = {}
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -156,20 +170,47 @@ def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools
                     usage = obj["usage"]
                 for ch in obj.get("choices", []):
                     delta = ch.get("delta", {})
+                    # vLLM's protocol renames the deprecated "reasoning_content" delta field to
+                    # "reasoning" (confirmed in chat_completion/protocol.py) -- check both so
+                    # this doesn't silently capture nothing against an older server build.
+                    reasoning_piece = delta.get("reasoning") or delta.get("reasoning_content")
+                    if reasoning_piece:
+                        if t_first_any is None:
+                            t_first_any = time.perf_counter() - t0
+                        reasoning_parts.append(reasoning_piece)
                     if delta.get("content"):
+                        now = time.perf_counter() - t0
+                        if t_first_any is None:
+                            t_first_any = now
                         if ttft is None:
-                            ttft = time.perf_counter() - t0
+                            ttft = now
                         text_parts.append(delta["content"])
                     if delta.get("tool_calls"):
+                        now = time.perf_counter() - t0
+                        if t_first_any is None:
+                            t_first_any = now
                         if ttft is None:
-                            ttft = time.perf_counter() - t0
+                            ttft = now
                         tool_frags.extend(delta["tool_calls"])
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
         return {"error": str(e)[:100], "ttft": None, "total": time.perf_counter() - t0,
                 "text": "", "tool_calls": [], "prompt_tokens": 0, "completion_tokens": 0,
-                "decode_tps": 0.0, "tpot_ms": 0.0}
+                "decode_tps": 0.0, "tpot_ms": 0.0,
+                "prefill_ms": None, "reasoning_ms": None, "reasoning_chars": 0, "prefill_tps": 0.0}
     total = time.perf_counter() - t0
     text = "".join(text_parts)
+    # RedHatAI/Muse-Glimmer-30B-NVFP4's custom "Onyx ATEM" chat template has no vLLM-compatible
+    # reasoning-parser (confirmed 2026-08-16: proprietary tool-call format, no matching vLLM
+    # plugin exists for this template family) -- its hidden reasoning is literal text ending in a
+    # fixed "assistant to=user" marker before the real answer, all landing in this content channel
+    # instead of being split server-side the way every other reasoning model here gets split.
+    # Stripped client-side (harness-side, not a vLLM change) so grading sees only the intended
+    # final answer, not raw self-talk. Safe as a blanket rule regardless of model: no other
+    # model's real content is expected to contain this exact literal marker. Doesn't help
+    # tool-call grading -- this model's tool calls are also raw text (<atem:function_calls>...),
+    # never routed to the `tool_calls` delta field, so they still won't parse as real tool calls.
+    if "assistant to=user" in text:
+        text = text.split("assistant to=user", 1)[-1]
     comp = usage.get("completion_tokens") or max(1, len(text) // 4)
     ptoks = usage.get("prompt_tokens")
     # Reasoning models often withhold ALL visible content until thinking finishes, so TTFT can
@@ -187,10 +228,31 @@ def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools
     else:
         tpot_ms = (decode_window / max(comp - 1, 1)) * 1000 if comp > 1 else 0.0
         decode_tps = max(comp - 1, 1) / decode_window if comp else 0.0
+    reasoning_text = "".join(reasoning_parts)
+    # prefill_ms: time to the FIRST token of any kind -- the real prefill+queue latency, not
+    # inflated by however long a hidden reasoning pass runs afterward. reasoning_ms: time spent
+    # generating hidden reasoning specifically, isolated from both prefill and the final-answer
+    # decode phase. Confirmed directly this session that TTFT (first CONTENT token) was being
+    # read as if it were prefill time -- for a reasoning model it's actually
+    # prefill + entire hidden thinking pass bundled together, which is why "prefill_tps" numbers
+    # computed from it looked artificially slow. These three numbers should now sum cleanly:
+    # prefill_ms + reasoning_ms + (post-ttft decode) ~= total.
+    prefill_ms = round((t_first_any if t_first_any is not None else total) * 1000, 1)
+    reasoning_ms = (round((ttft - t_first_any) * 1000, 1)
+                     if reasoning_text and ttft is not None and t_first_any is not None else 0.0)
+    # Centralized here (not left to each caller to compute) so every command -- eval, capacity,
+    # hermes, checks, speed -- reports prefill throughput the same way. This is the number that
+    # actually answers "does this task type suit GB10": a short chat/tool-call prompt is
+    # decode_tps-dominated (GB10's unified-memory/cache strength), a large-context task is
+    # prefill_tps-dominated (the phase that's comparatively weak here) -- comparing the two
+    # per task type is the point, not either number alone.
+    prefill_tps = (ptoks / (prefill_ms / 1000.0)) if ptoks and prefill_ms else 0.0
     return {"error": None, "ttft": ttft if ttft is not None else total, "total": total,
             "text": text, "tool_calls": _merge_tool_calls(tool_frags),
             "prompt_tokens": ptoks, "completion_tokens": comp,
-            "decode_tps": decode_tps, "tpot_ms": tpot_ms}
+            "decode_tps": decode_tps, "tpot_ms": tpot_ms,
+            "prefill_ms": prefill_ms, "reasoning_ms": reasoning_ms,
+            "reasoning_chars": len(reasoning_text), "prefill_tps": round(prefill_tps, 2)}
 
 def _merge_tool_calls(fragments):
     by_idx = {}
@@ -266,24 +328,34 @@ def run_tier2(ctx, args):
     ctx.mdln(f"# Tier 2 — Inference ({ctx.run_id})\n")
     ctx.mdln(f"- model `{ctx.model}` @ `{ctx.endpoint}`\n")
     ctx.mdln("## Single-stream decode\n")
-    ctx.mdln("| context | TTFT (ms) | decode tok/s | TPOT (ms) | prefill tok/s | out toks |")
-    ctx.mdln("|--------:|----------:|-------------:|----------:|--------------:|---------:|")
+    ctx.mdln("| context | TTFT (ms) | prefill (ms) | reasoning (ms) | decode tok/s | TPOT (ms) | prefill tok/s | out toks |")
+    ctx.mdln("|--------:|----------:|--------------:|----------------:|-------------:|----------:|--------------:|---------:|")
     for cxt in [int(c) for c in args.contexts.split(",") if c.strip()]:
         prompt = _make_prompt(cxt) + ("\n\nWrite a ~400 word essay on how speculative decoding "
                                        "accelerates LLM inference.")
         r = chat_stream(ctx.endpoint, ctx.model, [{"role": "user", "content": prompt}],
-                         args.gen_tokens, timeout=args.timeout)
+                         args.gen_tokens, timeout=args.timeout, enable_thinking=not args.no_think)
         if r["error"]:
             ctx.add("na", "single_stream", "na", "error", r["error"], "", context=cxt)
-            ctx.mdln(f"| {cxt} | ERR | - | - | - | - |")
+            ctx.mdln(f"| {cxt} | ERR | - | - | - | - | - | - |")
             continue
         ptoks = r["prompt_tokens"] or cxt
-        prefill_tps = ptoks / r["ttft"] if r["ttft"] else 0.0
+        # prefill_tps now uses prefill_ms (time to first token of ANY kind), not ttft (time to
+        # first CONTENT token) -- for a reasoning model those used to be silently the same
+        # measurement, meaning "prefill speed" was actually "prefill + hidden reasoning speed,"
+        # reading far slower than the model's real prompt-processing throughput.
+        prefill_s = (r["prefill_ms"] or 0) / 1000.0
+        prefill_tps = ptoks / prefill_s if prefill_s else 0.0
         ctx.add("na", "single_stream", "na", "ttft_ms", round(r["ttft"] * 1000, 1), "ms", context=ptoks)
+        ctx.add("na", "single_stream", "na", "prefill_ms", round(r["prefill_ms"] or 0, 1), "ms", context=ptoks)
+        if r["reasoning_ms"]:
+            ctx.add("na", "single_stream", "na", "reasoning_ms", round(r["reasoning_ms"], 1), "ms", context=ptoks)
+            ctx.add("na", "single_stream", "na", "reasoning_chars", r["reasoning_chars"], "chars", context=ptoks)
         ctx.add("na", "single_stream", "na", "decode_tps", round(r["decode_tps"], 2), "tok/s", context=ptoks)
         ctx.add("na", "single_stream", "na", "tpot_ms", round(r["tpot_ms"], 2), "ms", context=ptoks)
         ctx.add("na", "single_stream", "na", "prefill_tps", round(prefill_tps, 2), "tok/s", context=ptoks)
-        ctx.mdln(f"| {ptoks} | {r['ttft']*1000:.0f} | {r['decode_tps']:.1f} | {r['tpot_ms']:.1f} | "
+        ctx.mdln(f"| {ptoks} | {r['ttft']*1000:.0f} | {r['prefill_ms'] or 0:.0f} | "
+                  f"{r['reasoning_ms'] or 0:.0f} | {r['decode_tps']:.1f} | {r['tpot_ms']:.1f} | "
                   f"{prefill_tps:.0f} | {r['completion_tokens']} |")
     ctx.mdln()
 
@@ -299,7 +371,8 @@ def run_tier2(ctx, args):
             with ThreadPoolExecutor(max_workers=n) as ex:
                 futs = [ex.submit(chat_stream, ctx.endpoint, ctx.model,
                                    [{"role": "user", "content": cprompt}], args.gen_tokens,
-                                   timeout=args.timeout) for _ in range(n)]
+                                   timeout=args.timeout, enable_thinking=not args.no_think)
+                        for _ in range(n)]
                 for f in as_completed(futs):
                     results.append(f.result())
             wall = time.perf_counter() - t0
@@ -359,20 +432,26 @@ def run_tier3(ctx, args):
     ctx.mdln("| workload | pass | E2E (s) | TTFT (ms) | decode tok/s | out toks |")
     ctx.mdln("|----------|:----:|--------:|----------:|-------------:|---------:|")
 
+    # coding/tool_call are correctness-graded (pass/fail), not speed-graded -- a truncated
+    # answer reads as "the model can't do this" when it really means "we didn't give it enough
+    # room," which is a harness bug, not a model finding. Speed is measured separately (e2e_s,
+    # ttft_ms, decode_tps are recorded either way) so raising this doesn't blur the two concerns.
     r = chat_stream(ctx.endpoint, ctx.model, [{"role": "user", "content": CODING_PROMPT}],
-                     2048, timeout=args.timeout)
+                     args.max_tokens, timeout=args.timeout, enable_thinking=not args.no_think)
     ok = _check_code(r["text"]) if not r["error"] else False
     _tier3_emit(ctx, "coding", ok, r)
 
     r = chat_stream(ctx.endpoint, ctx.model, [{"role": "user", "content": TOOL_PROMPT}],
-                     512, timeout=args.timeout, tools=_WEATHER_TOOL)
+                     args.max_tokens, timeout=args.timeout, tools=_WEATHER_TOOL,
+                     enable_thinking=not args.no_think)
     called = any((tc.get("function", {}) or {}).get("name") == "get_weather" for tc in r["tool_calls"])
     _tier3_emit(ctx, "tool_call", called, r)
 
     passcode = "ZARQON-7741-MERIDIAN"
     haystack = _build_haystack(args.retrieval_context, passcode)
     q = haystack + "\n\nQUESTION: What is the secret passcode mentioned above? Reply with ONLY the passcode."
-    r = chat_stream(ctx.endpoint, ctx.model, [{"role": "user", "content": q}], 256, timeout=args.timeout)
+    r = chat_stream(ctx.endpoint, ctx.model, [{"role": "user", "content": q}], 256, timeout=args.timeout,
+                     enable_thinking=not args.no_think)
     ok = passcode in r["text"].upper() if not r["error"] else False
     _tier3_emit(ctx, "long_ctx_retrieval", ok, r)
     ctx.mdln()
@@ -382,6 +461,14 @@ def _tier3_emit(ctx, name, ok, r):
     ctx.add("na", name, "na", "e2e_s", round(r["total"], 2), "s")
     ctx.add("na", name, "na", "ttft_ms", round((r["ttft"] or 0) * 1000, 1), "ms")
     ctx.add("na", name, "na", "decode_tps", round(r["decode_tps"], 2), "tok/s")
+    # coding/tool_call/long_ctx_retrieval are three genuinely different prompt/answer shapes
+    # (short prompt+long code answer, short prompt+one tool call, long prompt+one-word answer)
+    # -- the same prefill-vs-decode split as the eval domain breakdown, at task granularity.
+    if r.get("prefill_ms") is not None:
+        ctx.add("na", name, "na", "prefill_ms", round(r["prefill_ms"], 1), "ms")
+        ctx.add("na", name, "na", "prefill_tps", round(r.get("prefill_tps", 0.0), 2), "tok/s")
+    if r.get("reasoning_ms"):
+        ctx.add("na", name, "na", "reasoning_ms", round(r["reasoning_ms"], 1), "ms")
     ctx.mdln(f"| {name} | {'✅' if ok else '❌'} | {r['total']:.1f} | {(r['ttft'] or 0)*1000:.0f} | "
               f"{r['decode_tps']:.1f} | {r['completion_tokens']} |")
 
@@ -395,7 +482,8 @@ def run_eval(ctx, args):
 
     def chat_fn(messages, tools, max_tokens):
         r = chat_stream(ctx.endpoint, ctx.model, messages, max_tokens,
-                         tools=tools, timeout=args.timeout)
+                         tools=tools, timeout=args.timeout,
+                         enable_thinking=not args.no_think)
         return r
 
     def progress(rec):
@@ -405,13 +493,15 @@ def run_eval(ctx, args):
     domains = args.domains.split(",") if args.domains else None
     artifact_dir = os.path.join(args.out_dir, "artifacts", ctx.run_id)
     res = ev.run_suite(chat_fn, repeats=args.repeats, domains=domains,
-                        timeout=args.timeout, progress=progress,
+                        timeout=args.timeout, max_tokens=args.max_tokens, progress=progress,
                         artifact_dir=artifact_dir, efficiency_target_tps=args.efficiency_target_tps)
     ov = res["overall"]
     ts = res["trial_stats"]
 
     for k in ("quality", "reliability", "efficiency", "responsiveness", "localscore"):
         ctx.add("na", "overall", "na", k, round(ov[k], 1), "score0-100")
+    ctx.add("na", "overall", "na", "median_latency_s", round(ov["median_latency_s"], 1), "s")
+    ctx.add("na", "overall", "na", "mean_decode_tps", round(ov["mean_decode_tps"], 2), "tok/s")
 
     ctx.mdln(f"## LocalScore {ov['localscore']:.1f}/100\n")
     ctx.mdln("| component | score | weight |")
@@ -432,17 +522,45 @@ def run_eval(ctx, args):
     ctx.mdln(f"| Score StdDev | {ts['score_stddev']} | cross-scenario spread |\n")
 
     ctx.mdln("## Domain breakdown\n")
-    ctx.mdln("| domain | n | quality | reliability |")
-    ctx.mdln("|--------|--:|--------:|------------:|")
+    ctx.mdln("*prefill/decode tok/s let you see which task types are prefill-bound (long "
+              "prompts) vs decode-bound (short prompt, long answer) on this hardware -- "
+              "reasoning_ms is the mean hidden-thinking time for domains that triggered it.*\n")
+    ctx.mdln("| domain | n | quality | reliability | prefill tok/s | decode tok/s | reasoning (ms) |")
+    ctx.mdln("|--------|--:|--------:|------------:|---------------:|-------------:|---------------:|")
     for d in res["domains"]:
         ctx.add("na", d["domain"], "na", "domain_quality", round(d["quality"], 1), "score0-100")
-        ctx.mdln(f"| {d['domain']} | {d['n']} | {d['quality']:.1f} | {d['reliability']:.1f} |")
+        ctx.add("na", d["domain"], "na", "domain_prefill_tps", round(d["prefill_tps"], 2), "tok/s")
+        ctx.add("na", d["domain"], "na", "domain_decode_tps", round(d["decode_tps"], 2), "tok/s")
+        if d["reasoning_ms"]:
+            ctx.add("na", d["domain"], "na", "domain_reasoning_ms", round(d["reasoning_ms"], 1), "ms")
+        ctx.mdln(f"| {d['domain']} | {d['n']} | {d['quality']:.1f} | {d['reliability']:.1f} | "
+                  f"{d['prefill_tps']:.1f} | {d['decode_tps']:.1f} | {d['reasoning_ms']:.0f} |")
 
     ctx.mdln("\n## Per-scenario\n")
     ctx.mdln("| id | domain | score | consistency | latency |")
     ctx.mdln("|----|--------|------:|------------:|--------:|")
     for s in res["scenarios"]:
         ctx.add("na", s["id"], "na", "score", round(s["score"], 3), "frac", notes=s["domain"])
+        # consistency/latency/decode_tps/scores_raw weren't previously written anywhere but the
+        # human-readable .md report -- meaning a future methodology change (different
+        # reliability formula, per-domain responsiveness, a different efficiency_target_tps)
+        # couldn't be recomputed from history, only re-measured. Persisting the raw per-scenario
+        # numbers so re-scoring later doesn't require re-running inference against the model.
+        ctx.add("na", s["id"], "na", "consistency", round(s["consistency"], 3), "frac", notes=s["domain"])
+        ctx.add("na", s["id"], "na", "latency_s", round(s["latency"], 2), "s", notes=s["domain"])
+        ctx.add("na", s["id"], "na", "decode_tps", round(s["decode_tps"], 2), "tok/s", notes=s["domain"])
+        if s.get("prefill_ms") is not None:
+            ctx.add("na", s["id"], "na", "prefill_ms", round(s["prefill_ms"], 1), "ms", notes=s["domain"])
+            ctx.add("na", s["id"], "na", "prefill_tps", round(s.get("prefill_tps", 0.0), 2), "tok/s",
+                    notes=s["domain"])
+        if s.get("reasoning_ms"):
+            ctx.add("na", s["id"], "na", "reasoning_ms", round(s["reasoning_ms"], 1), "ms", notes=s["domain"])
+            ctx.add("na", s["id"], "na", "reasoning_chars", round(s["reasoning_chars"]), "chars",
+                    notes=s["domain"])
+        ctx.add("na", s["id"], "na", "scores_raw", ";".join(str(round(x, 3)) for x in s["scores_raw"]),
+                "raw", notes=s["domain"])
+        if s.get("transcript_path"):
+            ctx.add("na", s["id"], "na", "transcript", s["transcript_path"], "file", notes=s["domain"])
         ctx.mdln(f"| {s['id']} | {s['domain']} | {s['score']:.2f} | {s['consistency']:.2f} | {s['latency']:.1f}s |")
     ctx.mdln()
 
@@ -516,7 +634,7 @@ class VLLMManager:
 # --------------------------------------------------------------------------- #
 
 def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
-                        concurrency_levels, max_tokens, timeout):
+                        concurrency_levels, max_tokens, timeout, enable_thinking=True):
     print(f"\n=== profile={profile_name} gpu_util={gpu_util} ===")
     baseline_acc = None
     ceiling = None
@@ -529,11 +647,15 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         def worker(i):
             task = tasks[i % len(tasks)]
             r = chat_stream(endpoint, model, task["messages"], max_tokens,
-                             tools=task.get("tools"), timeout=timeout)
+                             tools=task.get("tools"), timeout=timeout,
+                             enable_thinking=enable_thinking)
             if r["error"]:
-                return {"ok": False, "score": 0.0, "ttft": None}
+                return {"ok": False, "score": 0.0, "ttft": None, "prefill_ms": None,
+                        "reasoning_ms": None, "prefill_tps": None, "decode_tps": None}
             score = task["grader"](r["text"], r["tool_calls"])
-            return {"ok": True, "score": score, "ttft": r["ttft"]}
+            return {"ok": True, "score": score, "ttft": r["ttft"],
+                    "prefill_ms": r.get("prefill_ms"), "reasoning_ms": r.get("reasoning_ms"),
+                    "prefill_tps": r.get("prefill_tps"), "decode_tps": r.get("decode_tps")}
 
         with ThreadPoolExecutor(max_workers=n) as ex:
             futs = [ex.submit(worker, i) for i in range(n)]
@@ -545,6 +667,19 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         error_rate = 1 - len(oks) / len(results) if results else 1.0
         mean_acc = statistics.mean(r["score"] for r in oks) if oks else 0.0
         ttfts = [r["ttft"] * 1000 for r in oks if r["ttft"] is not None]
+        # Isolates how much of TTFT is real prefill/queue time vs. hidden reasoning generation --
+        # confirmed directly this session that TTFT swings under concurrency (e.g. 8s at one
+        # level, 140s at the next for the same model) were being read as if they were all
+        # queueing/prefill contention, when for a reasoning model most of that is actually
+        # variable-length hidden thinking, a different phenomenon with a different fix.
+        prefills = [r["prefill_ms"] for r in oks if r.get("prefill_ms") is not None]
+        reasonings = [r["reasoning_ms"] for r in oks if r.get("reasoning_ms")]
+        # prefill_tps/decode_tps per profile (task type) under load -- orchestrator/coding_agent/
+        # chat_agent (capacity) and hermes (hermes) are genuinely different prompt/answer shapes,
+        # so this is the same "which task type suits GB10" question the domain breakdown answers
+        # for eval, but under concurrent load instead of single-stream.
+        prefill_tps_vals = [r["prefill_tps"] for r in oks if r.get("prefill_tps")]
+        decode_tps_vals = [r["decode_tps"] for r in oks if r.get("decode_tps")]
         msgs_per_min = (len(oks) / wall) * 60 if wall > 0 else 0.0
         if baseline_acc is None:
             baseline_acc = mean_acc
@@ -557,10 +692,21 @@ def run_capacity_sweep(ctx, endpoint, model, gpu_util, profile_name, tasks,
         ctx.add(gpu_util, profile_name, n, "error_rate", round(error_rate, 3), "frac")
         ctx.add(gpu_util, profile_name, n, "msgs_per_min", round(msgs_per_min, 1), "msg/min")
         ctx.add(gpu_util, profile_name, n, "ttft_p50_ms", round(_pct(ttfts, 50), 1), "ms")
+        ctx.add(gpu_util, profile_name, n, "prefill_p50_ms", round(_pct(prefills, 50), 1), "ms")
+        if reasonings:
+            ctx.add(gpu_util, profile_name, n, "reasoning_p50_ms", round(_pct(reasonings, 50), 1), "ms")
+        if prefill_tps_vals:
+            ctx.add(gpu_util, profile_name, n, "prefill_tps",
+                    round(statistics.mean(prefill_tps_vals), 2), "tok/s")
+        if decode_tps_vals:
+            ctx.add(gpu_util, profile_name, n, "decode_tps",
+                    round(statistics.mean(decode_tps_vals), 2), "tok/s")
 
         flag = "  <-- CEILING" if breaking else ""
         print(f"  conc={n:<4} acc={mean_acc:.2f} err={error_rate:.0%} "
-              f"msgs/min={msgs_per_min:.1f} ttft_p50={_pct(ttfts,50):.0f}ms{flag}")
+              f"msgs/min={msgs_per_min:.1f} ttft_p50={_pct(ttfts,50):.0f}ms "
+              f"(prefill_p50={_pct(prefills,50):.0f}ms"
+              + (f" reasoning_p50={_pct(reasonings,50):.0f}ms" if reasonings else "") + f"){flag}")
         last_row = (n, mean_acc, error_rate, msgs_per_min, _pct(ttfts, 50))
         if first_row is None:
             first_row = last_row
@@ -601,7 +747,7 @@ def run_capacity(ctx, args):
         for name, tasks in profiles.items():
             first_row, last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, gpu_util, name,
                                                                 tasks, concurrency_levels, args.max_tokens,
-                                                                args.timeout)
+                                                                args.timeout, enable_thinking=not args.no_think)
             all_results[(gpu_util, name)] = (last_row, ceiling)
     if not args.skip_restart:
         mgr.stop()
@@ -639,20 +785,33 @@ def run_hermes(ctx, args):
     ctx.mdln("| task | score |")
     ctx.mdln("|------|------:|")
     scores = []
+    prefill_tps_vals, decode_tps_vals = [], []
     for task in tasks:
         r = chat_stream(ctx.endpoint, ctx.model, task["messages"], args.max_tokens,
-                         tools=task.get("tools"), timeout=args.timeout)
+                         tools=task.get("tools"), timeout=args.timeout,
+                         enable_thinking=not args.no_think)
         score = 0.0 if r["error"] else task["grader"](r["text"], r["tool_calls"])
         scores.append(score)
+        if r.get("prefill_tps"):
+            prefill_tps_vals.append(r["prefill_tps"])
+        if r.get("decode_tps"):
+            decode_tps_vals.append(r["decode_tps"])
         ctx.add(args.gpu_util, "hermes", 1, "task_score", round(score, 3), "frac", notes=task["id"])
         ctx.mdln(f"| {task['id']} | {score:.2f} |")
     quality = (statistics.mean(scores) * 100) if scores else 0.0
     ctx.mdln(f"\nMean task quality: **{quality:.1f}/100**\n")
+    if prefill_tps_vals:
+        ctx.add(args.gpu_util, "hermes", 1, "baseline_prefill_tps",
+                round(statistics.mean(prefill_tps_vals), 2), "tok/s")
+    if decode_tps_vals:
+        ctx.add(args.gpu_util, "hermes", 1, "baseline_decode_tps",
+                round(statistics.mean(decode_tps_vals), 2), "tok/s")
 
     concurrency_levels = _parse_concurrency(args.concurrency, args.max_concurrency)
     ctx.mdln("## Capacity sweep (hermes task shape)\n")
     first_row, last_row, ceiling = run_capacity_sweep(ctx, ctx.endpoint, ctx.model, args.gpu_util, "hermes",
-                                                        tasks, concurrency_levels, args.max_tokens, args.timeout)
+                                                        tasks, concurrency_levels, args.max_tokens, args.timeout,
+                                                        enable_thinking=not args.no_think)
     n, acc, err, mpm, ttft50 = last_row if last_row else (0, 0.0, 1.0, 0.0, 0.0)
     ceiling_val = ceiling or concurrency_levels[-1]
 
@@ -720,8 +879,21 @@ def main():
     s2.add_argument("--concurrency", default="1,8")
     s2.add_argument("--conc-context", type=int, default=1024)
     s2.add_argument("--gen-tokens", type=int, default=256)
+    s2.add_argument("--no-think", action="store_true",
+                     help="disable reasoning-model thinking mode via chat_template_kwargs -- "
+                          "for a -nothink leaderboard entry, this should match whatever eval/"
+                          "capacity/hermes were run with, or the entry mixes thinking-on speed "
+                          "numbers into an otherwise thinking-off profile")
 
     s3 = sub.add_parser("checks", aliases=["tier3"]); common(s3)
+    s3.add_argument("--max-tokens", type=int, default=2048,
+                     help="coding/tool_call are correctness-graded, not speed-graded -- raise "
+                          "this if a model's answers are being cut off before completion")
+    s3.add_argument("--no-think", action="store_true",
+                     help="disable reasoning-model thinking mode via chat_template_kwargs -- "
+                          "for a -nothink leaderboard entry, this should match whatever eval/"
+                          "capacity/hermes were run with, or the entry mixes thinking-on "
+                          "coding/tool_call/long_ctx results into an otherwise thinking-off profile")
     s3.add_argument("--retrieval-context", type=int, default=8192)
 
     se = sub.add_parser("eval"); common(se)
@@ -729,6 +901,13 @@ def main():
     se.add_argument("--domains", default="")
     se.add_argument("--efficiency-target-tps", type=float, default=80.0,
                      help="decode tok/s treated as fully-efficient (100 score); tune to your box")
+    se.add_argument("--max-tokens", type=int, default=512,
+                     help="per-scenario generation cap -- correctness-graded, not speed-graded, "
+                          "so this should be raised for reasoning models rather than left at a "
+                          "size that can truncate a correct-but-slow answer into a wrong one")
+    se.add_argument("--no-think", action="store_true",
+                     help="disable reasoning-model thinking mode via chat_template_kwargs "
+                          "(no-op for models without a thinking mode)")
 
     sc = sub.add_parser("capacity"); common(sc)
     sc.add_argument("--profiles", default="orchestrator,coding_agent,chat_agent")
@@ -741,6 +920,9 @@ def main():
     sc.add_argument("--max-concurrency", type=int, default=256,
                      help="safety cap used when --concurrency auto")
     sc.add_argument("--max-tokens", type=int, default=512)
+    sc.add_argument("--no-think", action="store_true",
+                     help="disable reasoning-model thinking mode via chat_template_kwargs "
+                          "(no-op for models without a thinking mode)")
     sc.add_argument("--skip-restart", action="store_true")
     sc.add_argument("--vllm-cmd", default="vllm serve {model} --gpu-memory-utilization {gpu_util} --port {port}")
     sc.add_argument("--vllm-port", type=int, default=8000)
@@ -758,6 +940,9 @@ def main():
                           "ceiling is found or --max-concurrency is hit")
     sh.add_argument("--max-concurrency", type=int, default=256)
     sh.add_argument("--max-tokens", type=int, default=512)
+    sh.add_argument("--no-think", action="store_true",
+                     help="disable reasoning-model thinking mode via chat_template_kwargs "
+                          "(no-op for models without a thinking mode)")
     sh.add_argument("--target-ceiling", type=int, default=16,
                      help="concurrent hermes-shaped sessions considered full score (100) for "
                           "the capacity component")

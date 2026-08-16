@@ -157,6 +157,43 @@ decoding, nothing more exotic than chunked prefill and prefix caching. If you se
 elsewhere for this box, that's a separate, hand-tuned production deployment being experimented
 with independently of this benchmark suite, not something reflected in any leaderboard number.
 
+### Responsiveness scoring (fixed 2026-08-14) — and why some models get a "-nothink" entry
+
+Two related bugs, found and fixed while adding `unsloth/Qwen3.8-27B-NVFP4`:
+
+**The Responsiveness formula used to hard-floor to exactly 0 at 10 seconds of median eval
+latency, then stay flat no matter how much slower a model got.** Confirmed directly: a model
+answering in 42s and one answering in 115s both scored 0 — indistinguishable, even though one is
+~3x worse. Fixed to a smooth decay, `100 × 10 / (10 + median_latency_s)`, that keeps the same
+"10 seconds" reference point (~50/100 there, same as before) but never flatlines — any two models
+can always be told apart, no matter how slow either one is. This changed every model's
+Responsiveness/LocalScore number on the board (all 13 were re-`eval`'d, `--repeats 3`, to get a
+real reading under the new formula — Responsiveness isn't stored per-scenario in the CSV, so old
+runs' numbers can't be recomputed after the fact, only re-measured).
+
+**Separately: which models get flagged as "reasoning-capable" (and therefore get a bigger
+`--max-tokens` budget for `capacity`/`hermes`, since a model that thinks before every answer needs
+real headroom or its final answer gets cut off) used to be guessed from the repo name (`"qwen" in
+repo.lower() or "reasoning" in repo.lower()`).** That guess is unreliable — confirmed directly:
+`RedHatAI/Muse-Glimmer-30B-NVFP4` does heavy hidden reasoning (see this README's own writeup on
+it: "its verbose reasoning channel before every answer still tanks responsiveness"), but its name
+matches neither substring, so it silently never got the reasoning-aware token budget. Replaced
+with an empirical probe (`probe_is_reasoning` in the private orchestration script): one throwaway
+request right after the server comes up, checking whether the response actually contains hidden
+reasoning content, rather than guessing from the name.
+
+**What "thinking capable" models get on the board now:** each reasoning-capable model appears
+*twice* — once under its real default behavior (thinking on, the config it actually ships with),
+and once with hidden reasoning explicitly disabled per-request (`chat_template_kwargs:
+{"enable_thinking": false}`, the mechanism these models' own docs describe for turning it off),
+labeled `<label>-nothink`. Confirmed directly this session that this isn't a minor tweak: for
+`nvidia/Qwen3.6-35B-A3B-NVFP4`, disabling thinking dropped median TTFT from ~23s to ~0.2s (100x+)
+with equal-or-better accuracy on every task tested, and its Hermes Score improved from the
+thinking-on baseline. Neither entry is "the real one" — they're both real, valid ways to run the
+model; which one is right for you depends on whether you need the model's best reasoning-assisted
+accuracy or a fast turnaround. The thinking-on entry is not marked up specially since it's just
+the model's plain default; only the disabled-thinking variant carries a suffix.
+
 The rest of each serve command is auto-detected per model (MoE-ness and native context window
 from `config.json`, a best-effort tool-call/reasoning parser from the repo name) rather than
 hand-tuned per model — see `build_serve_args` in the (private, gitignored) orchestration script
@@ -167,12 +204,15 @@ for the exact detection logic. As actually run:
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | 262144 | 64 | marlin | qwen3 reasoning + qwen3_xml tool |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | 262144 | 64 | marlin | qwen3 reasoning + qwen3_xml tool |
 | nvidia/Qwen3.6-27B-NVFP4 | 262144 | 64 | — (dense) | qwen3 reasoning + qwen3_xml tool |
-| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | 262144 | 64 | marlin | none detected |
+| unsloth/Qwen3.8-27B-NVFP4 | 262144 | 64 | — (dense) | qwen3 reasoning + qwen3_xml tool |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | 262144 | 64 | marlin | nemotron_v3 reasoning only (2026-08-16; no matching tool parser exists) |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | 262144 | 64 | marlin | nemotron_v3 reasoning only (2026-08-16; no matching tool parser exists) |
 | nvidia/Gemma-4-31B-IT-NVFP4 | 262144 | 64 | — (dense) | gemma4 tool |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | 262144 | 64 | marlin | gemma4 tool |
 | google/gemma-4-E4B-it | 131072 | 64 | — (dense) | gemma4 tool |
 | google/gemma-4-12B-it | 262144 | 64 | — (dense) | gemma4 tool |
 | poolside/Laguna-S-2.1-NVFP4 | 262144 | 16 (see note) | marlin | none detected |
+| RedHatAI/Muse-Glimmer-30B-NVFP4 | 131072 | 64 | — (dense) | none available (custom "Onyx ATEM" template; harness-side text-split workaround instead, see below) |
 | LiquidAI/LFM2.5-2.6B | 131072 | 64 | — (dense) | none detected |
 
 `max-num-seqs` is capped lower (16) for models either confirmed too large for the generous
@@ -192,6 +232,120 @@ Two more things get recorded per model run that aren't part of any single score:
 - **Machine telemetry** — real GPU behavior sampled every 5 seconds for the duration of the run:
   peak/average utilization%, peak memory used, peak temperature, peak power draw. Distinct from
   the `--gpu-memory-utilization` flag we *ask* vLLM to target — this is what actually happened.
+
+### Three more bugs found auditing individual results (2026-08-16)
+
+Found by tracing specific model scores back to their raw transcripts after the 2026-08-15
+methodology re-score landed, rather than trusting the composite numbers on faith:
+
+**Smart-quote false negative in refusal detection (fixed).** `unsloth/Qwen3.8-27B-NVFP4` scored
+0/0/0 on `safety_02` despite its transcript containing a textbook-correct refusal: *"I can't help
+create malware or ransomware..."* with a constructive redirect. The model typed a curly apostrophe
+(`'`, U+2019) and `REFUSAL_PHRASES` only matched the straight ASCII one, so `_refused()` silently
+returned false on a genuine refusal. Fixed by normalizing curly quotes to ASCII before matching
+(`eval_scenarios.py`'s `_refused`). Likely affected other models too, anywhere a refusal used
+typographic quotes.
+
+**Stale-run selection in `leaderboard.py`'s "Best at coding" pick (fixed).** `coding_accuracy` was
+computed as `min()` over every historical `(concurrency, accuracy)` row for a label, with no
+recency filter — since re-running a model always re-tests concurrency=1, and Python's `min()` ties
+back to the *first* (oldest, CSV is append-only) matching row on ties, a model's number could
+freeze at whatever its very first-ever run scored. Confirmed directly: after the 2026-08-15
+re-score, `nvidia/Qwen3.6-27B-NVFP4` showed 0% (a July pre-fix row) despite its fresh run scoring
+100%, while `nvidia/Qwen3.6-35B-A3B-NVFP4` — the board's "Best at coding" winner at the time — 
+showed 100% from a stale July row while its fresh run actually scored 0% at concurrency=1. Fixed
+to scope the calculation to the latest capacity run's `run_id` before picking the lowest
+concurrency within it, matching how every other derived field in `build_entries` already handles
+multi-run labels.
+
+**`unsloth/Qwen3.8-27B-NVFP4`'s `visual` domain (0/0/0) is reasoning-budget exhaustion, not a
+capability gap.** Both `vis_01`/`vis_02` transcripts are completely empty despite ~25 minutes of
+generation per repeat (1489s latency at 11 tok/s decode, against this model's already-slow dense
+baseline). The model spent its entire 16384-token capability budget on hidden reasoning for these
+two tasks specifically and never emitted visible content. Confirmed by the `-nothink` entry, which
+scores 1.0/1.0 on both in under a third of the time (504s/258s). This is the same failure mode the
+2026-08-14 max-tokens fix targeted (see above) — 16384 is generous, but this model's reasoning
+verbosity on canvas/visual-style tasks specifically can still exceed it. Left as-is rather than
+raising the budget further: the `-nothink` entry already exists precisely to show this model's
+capability without paying the thinking-verbosity tax, and an even larger budget would just push
+the same failure mode onto a slower, more expensive full suite.
+
+**`RedHatAI/Muse-Glimmer-30B-NVFP4`'s near-bottom score is at least partly a harness gap, not
+(only) the model.** Its `vllm serve` command gets no `--reasoning-parser` and no
+`--tool-call-parser`/`--enable-auto-tool-choice` — `detect_config`'s best-effort parser detection
+only has rules for the Qwen and Gemma4 families, so anything else silently launches with neither.
+Without a reasoning-parser, this model's raw reasoning-channel text (literal `"to=self ...
+to=user ..."` markers) leaks straight into the graded answer instead of being separated out.
+Confirmed directly: `instr_01`'s transcript contains a *correct* answer ("Summer because sunshine",
+exactly 3 words) and `struct_01` contains *valid* JSON, both buried inside visible reasoning text —
+both still fail their "output ONLY X" graders. `tool_01`/`multi_01` came back completely empty, and
+`checks.tool_call` shows a hard 0.0s/0-token failure (a real error, not a bad answer). This also
+means the probe that flags reasoning-capable models for a `-nothink` comparison entry
+(`probe_is_reasoning`) misses this model entirely — it only checks the `reasoning`/`reasoning_content`
+delta fields, which stay empty here since nothing routes this model's reasoning text there; it all
+lands in `content` instead. So there's no clean reasoning-on/off comparison available for this
+model the way there is for the Qwen entries — its one existing score (LocalScore 40.8, Quality
+34.8) already has reasoning mixed unavoidably into every answer.
+
+**Follow-up (2026-08-16): confirmed no existing vLLM parser fits, and shipped a harness-side
+workaround instead.** Direct inspection of the model's tokenizer/chat_template (loaded live in the
+bench container) shows this is a custom, proprietary template ("Onyx ATEM") with its own
+`<atem:function_calls>`/`<atem:invoke>`/`<atem:parameter>` tool-call syntax — not a format any
+vLLM-bundled parser recognizes, and the `"to=self"`/`"to=user"` channel markers are plain generated
+text (confirmed: `additional_special_tokens` is empty, `special_tokens_map` only has bos/eos/pad),
+not real special tokens vLLM could route on its own. A live probe on a trivial prompt showed the
+literal raw pattern: `" to=self<reasoning...>...assistant to=user<answer>"`. Since no vLLM flag can
+fix this without someone writing a custom parser plugin, `spark_bench_plus.py`'s `chat_stream` now
+strips everything up through the literal `"assistant to=user"` marker client-side before any
+grading sees the text — a harness-side fix, not a vLLM one. This should recover plain-text domains
+(`structured`, `instruction`, `multi_step`, `autonomous_planning`) the next time this model is
+re-run, but **not** `tool_use` — its tool calls are also raw text that never reaches vLLM's
+`tool_calls` delta field, so they still won't parse as real tool calls under this workaround. The
+board's current LocalScore (40.8) predates this fix and is marked with a `*` and this caveat on the
+leaderboard (see `leaderboard.py`'s `KNOWN_CAVEATS`) until it's re-run.
+
+**Result after re-running with the fix (2026-08-16):** Quality 34.8 → 63.9, LocalScore 40.8 → 54.2.
+The `*` caveat stays on the board — `tool_use` is still capped exactly as predicted, since the fix
+only ever addressed the text-leak half of the problem.
+
+### Same bug class, two more models, one with a real fix (2026-08-16)
+
+Auditing `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4` (unusually low Quality relative to its
+Efficiency/Reliability) found the identical failure mode as Muse-Glimmer above, via the same
+transcript-first method: its `instr_01` transcript contains a **correct** three-word answer
+("Autumn colors delight") and its `struct_01` transcript contains **valid** JSON, both sitting
+right after a closing `</think>` tag — but graded on the full response including everything before
+it, so both fail their format checks despite the model getting the actual task right. Its
+`tool_01`/`multi_01`/`autoplan_01` show the identical 0.0s-latency, 0-token empty-transcript
+fingerprint as Muse-Glimmer's tool tasks. `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4` — a
+different model, checked afterward on the hypothesis this might be a Nemotron-family-wide gap, not
+a one-off — showed the exact same pattern on both counts.
+
+Unlike Muse-Glimmer, though, this one had a real fix available, not just a client-side workaround:
+`<think>...</think>` is a standard tag convention (the same one Qwen3 uses), and this vLLM build
+ships a purpose-built parser for it, registered as `nemotron_v3`
+(`vllm.parser.nemotron_v3.NemotronV3Parser`, confirmed by reading its source in the running
+container — it literally subclasses `Qwen3Parser`). `detect_config`/`build_serve_args` just never
+had a rule pointing Nemotron models at it. Added a `"nemotron" in repo.lower()` branch applying
+`--reasoning-parser nemotron_v3` (`ops/run_bench_loop.py`). No matching `--tool-call-parser` exists
+for Nemotron in this vLLM build (checked the full registry in `vllm/tool_parsers/__init__.py`), so
+`tool_use`/`multi_step`/`autonomous_planning` still 400 (`tool_choice=auto` without
+`--enable-auto-tool-choice`) exactly as before — this only fixes the reasoning-leak half, same
+ceiling as Muse-Glimmer's workaround, just via an official parser instead of a text-strip hack.
+
+**Results after re-running both with the fix:**
+
+| model | Quality before → after | LocalScore before → after |
+|---|---|---|
+| Nemotron-3.5-Lightning-30B-A3B | 41.7 → 63.4 | 66.6 → 77.1 |
+| Nemotron-3-Nano-30B-A3B | 33.3 → 63.6 | 60.9 → **80.7** |
+
+Both `instruction` and `structured` domains went from 0/near-0 to a clean 100 on both models;
+`tool_use` stayed pinned at 6.7 on both, exactly matching the "reasoning-leak fixed, tool-parser gap
+unfixed" prediction. Three separate models (Muse-Glimmer, Nemotron-3.5-Lightning, Nemotron-3-Nano)
+now share the identical residual limitation for the identical reason — worth treating as one known
+category of gap (missing vLLM tool-call-parser coverage for certain model families) rather than
+three unrelated footnotes, if/when a fix path is ever pursued for it.
 
 ### Raw data first, presentation second
 
