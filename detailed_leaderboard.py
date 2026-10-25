@@ -31,7 +31,7 @@ import sys
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from leaderboard import load_rows, _num, _base_model_name, _fmt_context, DEFAULT_CSV
+from leaderboard import caveat_for, load_rows, _num, _base_model_name, _fmt_context, DEFAULT_CSV
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(HERE, "results", "DETAILED_LEADERBOARD.md")
@@ -161,18 +161,22 @@ def render_config_table(server_config):
     lines = [
         "## Server configuration\n",
         "*Exactly how each model was launched -- vLLM build, the configured context ceiling, and "
-        "the literal `vllm serve` command. One row per model; unlike the detail table below, this "
+        "the literal serve command. One row per model; unlike the detail table below, this "
         "doesn't vary by concurrency.*\n",
-        "| model | label | vLLM version | context length | load time |",
+        "| model | label | server version | context length | load time |",
         "|---|---|---|---:|---:|",
     ]
     for label, cfg in sorted(server_config.items()):
         ctx = _fmt_context(int(cfg["max_model_len"])) if cfg.get("max_model_len") else "—"
         lines.append(
-            f"| {cfg.get('model') or '—'} | {label} | {cfg.get('vllm_version') or '—'} | "
+            f"| {cfg.get('model') or '—'}{'*' if caveat_for(label) else ''} | {label} | {cfg.get('vllm_version') or '—'} | "
             f"{ctx} | {_f(cfg.get('load_time_s'), 0, 's')} |"
         )
     lines.append("")
+    lines.append("\\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see "
+                 "the Overall leaderboard footnote and METHODOLOGY.md.\n")
+    lines.append("\\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see "
+                 "the Overall leaderboard footnote and METHODOLOGY.md.\n")
     lines.append("<details><summary>Full serve command per model</summary>\n")
     for label, cfg in sorted(server_config.items()):
         cmd = cfg.get("serve_command")

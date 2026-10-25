@@ -1,35 +1,57 @@
 # dgx_spark_benchy — detailed leaderboard
 
-_generated from `results/spark_bench_plus.csv`, 392 (model, profile, concurrency) rows across 18 models_
+_generated from `results/spark_bench_plus.csv`, 501 (model, profile, concurrency) rows across 21 models_
 
 *A companion to [LEADERBOARD.md](LEADERBOARD.md), not a replacement -- that one answers "which model should I pick" with composite scores; this one answers "exactly how was that number produced." See [METHODOLOGY.md](../METHODOLOGY.md) for how everything here is measured.*
 
 ## Server configuration
 
-*Exactly how each model was launched -- vLLM build, the configured context ceiling, and the literal `vllm serve` command. One row per model; unlike the detail table below, this doesn't vary by concurrency.*
+*Exactly how each model was launched -- vLLM build, the configured context ceiling, and the literal serve command. One row per model; unlike the detail table below, this doesn't vary by concurrency.*
 
-| model | label | vLLM version | context length | load time |
+| model | label | server version | context length | load time |
 |---|---|---|---:|---:|
 | google/gemma-4-12B-it | google-gemma-4-12b-it | — | — | 292s |
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | — | — | 251s |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | — | — | 181s |
-| RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | — | — | 282s |
+| RedHatAI/Muse-Glimmer-30B-NVFP4* | muse-glimmer-30b-nvfp4 | — | — | 282s |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | — | — | 201s |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | — | — | 292s |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4-boosted | — | — | 352s |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | — | — | 735s |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | — | — | 231s |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | 0.26.1rc1.dev668+g3ee2df303 | 64K tokens | 181s |
 | nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | — | — | 131s |
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4 | — | — | 121s |
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4-boosted | — | — | 332s |
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4-boosted-nothink | — | — | 121s |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | — | — | 925s |
+| prism-ml/Ternary-Bonsai-2-9B-gguf* | prism-ml-ternary-bonsai-2-9b-gguf | llama.cpp 0.2.0-dev (build 1, commit 23f6463) | 256K tokens | 5s |
+| RecursiveSI/flint* | recursivesi-flint | SGLang 0.5.17 + flint_sglang 0.1.4 | 128K tokens | 592s |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | — | — | 221s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | — | — | 364s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4-boosted | — | — | 141s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4-boosted-nothink | — | — | 141s |
 
+\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see the Overall leaderboard footnote and METHODOLOGY.md.
+
+\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see the Overall leaderboard footnote and METHODOLOGY.md.
+
 <details><summary>Full serve command per model</summary>
+
+**nvidia-nvidia-nemotron-35-bolt-e4b-bf16**
+```
+vllm serve nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 --host 0.0.0.0 --port 8000 --served-model-name nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 --tensor-parallel-size 1 --trust-remote-code --gpu-memory-utilization 0.9 --max-model-len 65536 --max-num-seqs 64 --max-num-batched-tokens 16384 --enable-chunked-prefill --enable-prefix-caching --tool-call-parser gemma4 --reasoning-parser gemma4 --enable-auto-tool-choice --limit-mm-per-prompt '{"image":0,"video":0,"audio":0}'
+```
+
+**prism-ml-ternary-bonsai-2-9b-gguf**
+```
+/home/admin/llm-workspace/external/prism/src/build/bin/llama-server -m <hf-cache>/Ternary-Bonsai-2-9B-PQ2_0.gguf --alias prism-ml/Ternary-Bonsai-2-9B-gguf --host 0.0.0.0 --port 8011 -ngl 99 -fa on --jinja -np 32 -c 524288 --kv-unified
+```
+
+**recursivesi-flint**
+```
+SGLANG_EXTERNAL_MODEL_PACKAGE=flint_sglang python3 -m sglang.launch_server --model-path /flintrepo/snapshots/2a247be0c0aec895ccb0ac7ca92229ec6df37288  --served-model-name RecursiveSI/flint --host 0.0.0.0 --port 30000 --tp-size 1  --attention-backend triton --moe-runner-backend triton --enable-fp32-lm-head  --context-length 131072 --chunked-prefill-size 4096 --swa-full-tokens-ratio 0.4  --mem-fraction-static 0.85 --max-running-requests 32  --tool-call-parser flint --reasoning-parser flint --grammar-backend flint "$@"
+```
 
 </details>
 
@@ -57,6 +79,49 @@ _generated from `results/spark_bench_plus.csv`, 392 (model, profile, concurrency
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 1 | — | 100% | 56 / — | — / — | — | — |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 2 | — | 100% | 58 / — | — / — | — | — |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 4 | — | 73% | 59 / — | — / — | — | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 1 | 16384 | 100% | 1508 / 1508 | 14 / 14 | 69.0 | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 2 | 16384 | 100% | 1711 / 15189 | 17 / 18 | 58.7 | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 4 | 16384 | 100% | 9439 / 24743 | 24 / 28 | 67.3 | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 8 | 16384 | 100% | 19744 / 41824 | 20 / 32 | 106.2 | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 16 | 16384 | 91% | 24226 / 43823 | 24 / 62 | 79.2 | — |
+| RecursiveSI/flint | recursivesi-flint | chat_agent | 32 | 16384 | 78% | 44096 / 108266 | 31 / 68 | 44.2 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 1 | 16384 | 100% | 5973 / 5973 | 7 / 7 | 140.2 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 2 | 16384 | 100% | 5951 / 7586 | 9 / 12 | 97.6 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 4 | 16384 | 100% | 8559 / 11636 | 18 / 33 | 83.3 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 8 | 16384 | 100% | 7625 / 17076 | 19 / 43 | 81.9 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 16 | 16384 | 100% | 12908 / 25157 | 32 / 51 | 63.4 | — |
+| RecursiveSI/flint | recursivesi-flint | coding_agent | 32 | 16384 | 99% | 18141 / 38135 | 38 / 78 | 44.6 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 1 | 16384 | 0% | 8410 / 8410 | 6 / 6 | 166.7 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 2 | 16384 | 100% | 2470 / 28364 | 1 / 18 | 492.8 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 4 | 16384 | 62% | 17715 / 28853 | 11 / 20 | 164.4 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 8 | 16384 | 81% | 6214 / 28355 | 28 / 43 | 102.7 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 16 | 16384 | 59% | 12709 / 60645 | 23 / 60 | 128.0 | — |
+| RecursiveSI/flint | recursivesi-flint | orchestrator | 32 | 16384 | 47% | 12257 / 69250 | 35 / 81 | 124.1 | — |
+| RecursiveSI/flint | recursivesi-flint | hermes | 1 | 16384 | 100% | 16268 / 16268 | 9 / 9 | 109.6 | — |
+| RecursiveSI/flint | recursivesi-flint | hermes | 2 | 16384 | 100% | 17686 / 18671 | 19 / 21 | 50.2 | — |
+| RecursiveSI/flint | recursivesi-flint | hermes | 4 | 16384 | 75% | 18646 / 23028 | 18 / 21 | 65.0 | — |
+| RecursiveSI/flint | recursivesi-flint | hermes | 8 | 16384 | 81% | 25593 / 34510 | 13 / 21 | 90.8 | — |
+| RecursiveSI/flint | recursivesi-flint | hermes | 16 | 16384 | 65% | 37452 / 50708 | 20 / 40 | 86.3 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 1 | 16384 | 100% | 1564 / 1564 | 14 / 14 | 74.0 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 2 | 16384 | 100% | 1634 / 7934 | 17 / 21 | 53.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 4 | 16384 | 100% | 19993 / 47338 | 21 / 22 | 101.5 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 8 | 16384 | 100% | 23794 / 33114 | 29 / 44 | 99.9 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 16 | 16384 | 91% | 24368 / 60016 | 27 / 54 | 62.7 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | chat_agent | 32 | 16384 | 91% | 45825 / 93333 | 26 / 69 | 55.2 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 1 | 16384 | 100% | 3151 / 3151 | 12 / 12 | 86.8 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 2 | 16384 | 100% | 3782 / 19087 | 3 / 13 | 198.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 4 | 16384 | 100% | 7508 / 16719 | 15 / 27 | 106.7 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 8 | 16384 | 100% | 8010 / 17948 | 21 / 41 | 84.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 16 | 16384 | 100% | 9063 / 34119 | 38 / 56 | 81.1 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | coding_agent | 32 | 16384 | 99% | 14380 / 34194 | 42 / 79 | 37.9 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | orchestrator | 1 | 16384 | 100% | 30936 / 30936 | 1 / 1 | 1045.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | orchestrator | 2 | 16384 | 50% | 2169 / 13834 | 4 / 18 | 144.5 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 1 | 16384 | 100% | 15961 / 15961 | 17 / 17 | 58.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 2 | 16384 | 100% | 21884 / 24018 | 17 / 18 | 56.7 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 4 | 16384 | 75% | 23949 / 24720 | 20 / 22 | 61.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 8 | 16384 | 75% | 14453 / 33647 | 19 / 34 | 63.6 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 16 | 16384 | 74% | 27382 / 49866 | 28 / 46 | 114.4 | — |
+| RecursiveSI/flint | recursivesi-flint-nothink | hermes | 32 | 16384 | 59% | 30865 / 113554 | 32 / 67 | 105.7 | — |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | chat_agent | 1 | — | 100% | 166 / — | — / — | 12.3 | — |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | chat_agent | 2 | — | 100% | 169 / — | — / — | 12.3 | — |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | chat_agent | 4 | — | 100% | 173 / — | — / — | 12.2 | — |
@@ -194,6 +259,27 @@ _generated from `results/spark_bench_plus.csv`, 392 (model, profile, concurrency
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | orchestrator | 1 | — | 0% | 0 / — | — / — | — | — |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | hermes | 1 | — | 100% | 1344 / — | — / — | 124.3 | — |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | hermes | 2 | — | 50% | 1059 / — | — / — | 127.2 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 1 | 16384 | 100% | 99 / 99 | 51 / 51 | 19.5 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 2 | 16384 | 100% | 100 / 100 | 43 / 51 | 21.4 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 4 | 16384 | 100% | 104 / 104 | 43 / 48 | 22.6 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 8 | 16384 | 100% | 107 / 110 | 44 / 48 | 22.8 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 16 | 16384 | 94% | 139 / 448 | 44 / 45 | 25.0 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | chat_agent | 32 | 16384 | 94% | 174 / 514 | 45 / 48 | 24.0 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 1 | 16384 | 100% | 102 / 102 | 51 / 51 | 19.5 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 2 | 16384 | 100% | 101 / 101 | 43 / 45 | 22.6 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 4 | 16384 | 100% | 104 / 105 | 43 / 47 | 22.7 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 8 | 16384 | 100% | 120 / 122 | 44 / 47 | 22.8 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 16 | 16384 | 100% | 134 / 137 | 44 / 45 | 22.4 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | coding_agent | 32 | 16384 | 100% | 206 / 212 | 47 / 49 | 21.1 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 1 | 16384 | 0% | 91 / 91 | 52 / 52 | 19.4 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 2 | 16384 | 50% | 813 / 1115 | 38 / 43 | 24.7 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 4 | 16384 | 88% | 411 / 411 | 36 / 48 | 26.7 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 8 | 16384 | 81% | 416 / 418 | 36 / 48 | 27.1 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 16 | 16384 | 59% | 485 / 488 | 36 / 45 | 28.3 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | orchestrator | 32 | 16384 | 39% | 597 / 603 | 37 / 48 | 27.1 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | hermes | 1 | 16384 | 100% | 102 / 102 | 51 / 51 | 19.5 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | hermes | 2 | 16384 | 100% | 99 / 100 | 43 / 45 | 22.7 | — |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | hermes | 4 | 16384 | 67% | 103 / 105 | 43 / 44 | 23.1 | — |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | chat_agent | 1 | — | 100% | 7455 / — | — / — | 1606.9 | — |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | chat_agent | 2 | — | 100% | 8668 / — | — / — | 590.8 | — |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | chat_agent | 4 | — | 100% | 14072 / — | — / — | 541.2 | — |
@@ -328,6 +414,51 @@ _generated from `results/spark_bench_plus.csv`, 392 (model, profile, concurrency
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | hermes | 1 | — | 100% | 215 / — | — / — | 17.4 | — |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | hermes | 2 | — | 100% | 226 / — | — / — | 16.0 | — |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | hermes | 4 | — | 73% | 242 / — | — / — | 11.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 1 | 16384 | 100% | 23490 / 23490 | 17 / 17 | 60.2 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 2 | 16384 | 100% | 8228 / 23276 | 0 / 2 | 3227.6 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 4 | 16384 | 100% | 9677 / 17675 | 2 / 4 | 935.6 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 8 | 16384 | 100% | 22102 / 24211 | 2 / 20 | 1028.5 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 16 | 16384 | 75% | 35700 / 57000 | 3 / 15 | 1460.5 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | chat_agent | 32 | 16384 | 72% | 54797 / 448227 | 5 / 27 | 665.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 1 | 16384 | 100% | 21650 / 21650 | 0 / 0 | 3793.3 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 2 | 16384 | 100% | 8702 / 28958 | 0 / 1 | 2394.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 4 | 16384 | 100% | 20634 / 38857 | 1 / 1 | 2323.8 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 8 | 16384 | 100% | 16699 / 52408 | 1 / 2 | 2031.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 16 | 16384 | 100% | 37818 / 74136 | 1 / 3 | 1513.8 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | coding_agent | 32 | 16384 | 95% | 75366 / 130871 | 2 / 6 | 809.5 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 1 | 16384 | 0% | 3574 / 3574 | 2 / 2 | 611.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 2 | 16384 | 50% | 1343 / 3282 | 2 / 5 | 401.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 4 | 16384 | 62% | 5881 / 8022 | 3 / 6 | 509.1 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 8 | 16384 | 69% | 6010 / 11369 | 4 / 9 | 426.2 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 16 | 16384 | 47% | 13919 / 20163 | 4 / 15 | 359.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | orchestrator | 32 | 16384 | 28% | 20891 / 32625 | 12 / 25 | 257.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | hermes | 1 | 16384 | 100% | 8795 / 8795 | 3 / 3 | 308.8 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | hermes | 2 | 16384 | 100% | 16169 / 18560 | 1 / 2 | 793.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | hermes | 4 | 16384 | 75% | 15797 / 21835 | 2 / 4 | 659.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | hermes | 8 | 16384 | 75% | 7881 / 22544 | 4 / 34 | 317.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | hermes | 16 | 16384 | 68% | 15218 / 33798 | 4 / 22 | 443.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 1 | 16384 | 0% | 1963 / 1963 | 12 / 12 | 84.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 2 | 16384 | 50% | 37 / 117 | 12 / 16 | 72.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 4 | 16384 | 75% | 312 / 314 | 16 / 19 | 66.8 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 8 | 16384 | 75% | 524 / 624 | 24 / 27 | 48.1 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 16 | 16384 | 75% | 1440 / 1891 | 38 / 53 | 31.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | chat_agent | 32 | 16384 | 88% | 2533 / 3076 | 56 / 86 | 20.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 1 | 16384 | 100% | 1056 / 1056 | 12 / 12 | 84.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 2 | 16384 | 100% | 65 / 109 | 12 / 14 | 75.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 4 | 16384 | 100% | 236 / 236 | 17 / 18 | 61.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 8 | 16384 | 100% | 627 / 628 | 24 / 26 | 44.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 16 | 16384 | 100% | 1179 / 1183 | 40 / 45 | 28.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | coding_agent | 32 | 16384 | 99% | 2386 / 2391 | 59 / 74 | 17.2 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | orchestrator | 1 | 16384 | 100% | 422 / 422 | 10 / 10 | 98.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | orchestrator | 2 | 16384 | 100% | 315 / 357 | 12 / 12 | 85.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | orchestrator | 4 | 16384 | 88% | 547 / 578 | 14 / 14 | 70.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | orchestrator | 8 | 16384 | 94% | 1302 / 1304 | 19 / 27 | 51.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | orchestrator | 16 | 16384 | 66% | 2500 / 2578 | 32 / 33 | 31.7 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 1 | 16384 | 100% | 102 / 102 | 12 / 12 | 85.4 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 2 | 16384 | 100% | 91 / 91 | 13 / 14 | 75.8 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 4 | 16384 | 88% | 254 / 389 | 15 / 16 | 71.9 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 8 | 16384 | 88% | 584 / 754 | 18 / 94 | 52.0 | — |
+| prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 16 | 16384 | 68% | 1388 / 1771 | 31 / 46 | 35.0 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 1 | — | 100% | 14803 / — | — / — | 2396.0 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 2 | — | 100% | 9098 / — | — / — | 657.8 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 4 | — | 100% | 22324 / — | — / — | 530.4 | — |

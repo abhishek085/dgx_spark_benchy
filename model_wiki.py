@@ -105,7 +105,11 @@ CHECKED_AND_SKIPPED = [
     ("thinkingmachines/Inkling", "975B total / 41B active (MoE)",
      "Too large even at NVFP4 (~490GB of weights alone) — needs multiple nodes, not a single GB10 box."),
     ("prism-ml/Ternary-Bonsai", "1.58-bit ternary weights, 1.7B-27B",
-     "Only published as GGUF/MLX — no vLLM-loadable format exists yet."),
+     "Only published as GGUF/MLX — no vLLM-loadable format exists. The 2-9B size was benchmarked "
+     "anyway through PrismML's llama.cpp fork (starred on the leaderboard); other sizes not run."),
+    ("Mia-AiLab/Qwen3.8-27B-EXL3-3.5bpw", "27B dense, EXL3 3.5bpw (exllamav3 only)",
+     "Not loadable in vLLM. Served fine via exllamav3 + tabbyAPI built for aarch64, but decoded at "
+     "only ~16 tok/s, so a full thinking-on suite would have taken most of a day — dropped from the batch."),
     ("DeepSeek V4-Pro / V4-Flash (2026)", "1.6T / 284B total",
      "Smallest 2026 DeepSeek release is still 284B total — community recipes confirm this needs "
      "2x DGX Spark nodes, not one."),

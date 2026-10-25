@@ -42,6 +42,26 @@ KNOWN_CAVEATS = {
         "specifically may still understate this model's real capability. See METHODOLOGY.md.",
 }
 
+_ALT_RECIPE_NOTE = (
+    "Not served through the standard vLLM recipe every other entry uses, because no vLLM-loadable "
+    "build of this exact checkpoint exists -- so its numbers come from a different inference engine "
+    "(%s) and are not strictly apples-to-apples with the vLLM rows (different kernels, batching and "
+    "scheduling, and no vLLM tool-call parser; the eval/capacity/hermes/speed/checks suite and its "
+    "settings are otherwise identical). Exact command in the Detailed leaderboard and METHODOLOGY.md.")
+KNOWN_CAVEATS.update({
+    "prism-ml-ternary-bonsai-2-9b-gguf": _ALT_RECIPE_NOTE % "llama.cpp, PrismML fork -- required for its PQ2_0 ternary GGUF type",
+    "recursivesi-flint": _ALT_RECIPE_NOTE % "SGLang, the only engine Flint supports",
+})
+
+
+def caveat_for(label):
+    """KNOWN_CAVEATS lookup that treats a model's -nothink companion entry like its base entry."""
+    if label in KNOWN_CAVEATS:
+        return label
+    base = label[:-len("-nothink")] if label.endswith("-nothink") else None
+    return base if base in KNOWN_CAVEATS else None
+
+
 # Validated 8-slot categorical palette (light, dark) -- CVD-safe adjacent-pair ordering, see
 # dataviz skill's references/palette.md. Used for section accents and "Best for..." badges;
 # never cycled within one chart/table, only reused across unrelated section headers.
@@ -396,9 +416,10 @@ def render_overall(entries):
     caveat_labels = []
     for e in ranked:
         star = ""
-        if e["label"] in KNOWN_CAVEATS:
+        if caveat_for(e["label"]):
             star = "*"
-            caveat_labels.append(e["label"])
+            if caveat_for(e["label"]) not in caveat_labels:
+                caveat_labels.append(caveat_for(e["label"]))
         lines.append(
             f"| {e['model'] or '—'}{star} | {e['label']} | {fmt(e['localscore'])} | {fmt(e['quality'])} | "
             f"{fmt(e['reliability'])} | {fmt(e['efficiency'])} | {fmt(e['responsiveness'])} | "
@@ -1399,10 +1420,12 @@ def render_html(entries, csv_name):
         status_s = ('<span class="pill pill-good">complete</span>' if e["status"] == "complete"
                     else '<span class="pill pill-warning">partial</span>')
         star = ""
-        if e["label"] in KNOWN_CAVEATS:
+        cav = caveat_for(e["label"])
+        if cav:
             star = ('<span class="th-tip" tabindex="0">*<span class="tip-icon"></span>'
-                     f'<span class="tip-text">{html.escape(KNOWN_CAVEATS[e["label"]])}</span></span>')
-            overall_caveats.append(e["label"])
+                     f'<span class="tip-text">{html.escape(KNOWN_CAVEATS[cav])}</span></span>')
+            if cav not in overall_caveats:
+                overall_caveats.append(cav)
         overall_rows.append(
             f"<tr{row_cls}>"
             f"<td class=\"model\">{html.escape(e['model'] or '—')}{star}</td>"

@@ -56,7 +56,7 @@ commands and output.
 
 ## Latest results
 
-15 models benchmarked so far on this box (the leaderboard shows one row per model — publisher
+18 models benchmarked so far on this box (the leaderboard shows one row per model — publisher
 duplicates of the same underlying release, and lower-scoring `-nothink`/`-boosted` serving
 variants, are folded into whichever scored highest for that variant; a reasoning model's
 thinking-on and thinking-off entries are always kept as separate rows, since those are genuinely

@@ -29,7 +29,6 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 
 - **Size / format:** 35B, NVFP4 (4-bit)
 - **Official recommendation status:** Third-party/self-published NVFP4 quants of Qwen's own model — not on NVIDIA's short list of DGX Spark reference models, but a strong MoE agentic-coding model in its own right.
-- **Best model for:** Most accurate (that isn't painfully slow)
 - **Strongest graded domains:** instruction (100/100), long_context (100/100), restraint (100/100)
 - **LocalScore / Hermes Score:** 83.7 / 49.1
 - **Biggest document it handled:** 124K tokens
@@ -288,6 +287,33 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Under load:** peak 96% GPU utilization, 78°C, 87W
 - **Tool calling:** works
 
+### prism-ml/Ternary-Bonsai-2-9B-gguf
+
+- **Size / format:** 9B, BF16 (full size)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
+- **LocalScore / Hermes Score:** 84.5 / 60.2
+- **Biggest document it handled:** 124K tokens
+- **Best-case speed:** 39 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
+- **Load time:** 5s
+- **Under load:** peak 96% GPU utilization, 84°C, 93W
+- **Tool calling:** works
+
+### prism-ml/Ternary-Bonsai-2-9B-gguf
+
+- **Size / format:** 9B, BF16 (full size)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), structured (100/100)
+- **LocalScore / Hermes Score:** 88.0 / 79.0
+- **Biggest document it handled:** 124K tokens
+- **Best-case speed:** 82 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
+- **Under load:** peak 96% GPU utilization, 82°C, 92W
+- **Tool calling:** works
+
 ### google/gemma-4-E4B-it
 
 - **Size / format:** 4B, BF16 (full size)
@@ -300,6 +326,20 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 4 concurrent sessions
 - **Load time:** 251s
 - **Under load:** peak 96% GPU utilization, 72°C, 74W
+- **Tool calling:** works
+
+### nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+
+- **Size / format:** 4B, BF16 (full size)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Strongest graded domains:** instruction (100/100), long_context (100/100), restraint (100/100)
+- **LocalScore / Hermes Score:** 71.1 / 55.3
+- **Biggest document it handled:** 32K tokens
+- **Best-case speed:** 19 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 4 concurrent sessions
+- **Load time:** 181s
+- **Under load:** peak 96% GPU utilization, 77°C, 91W
 - **Tool calling:** works
 
 ### LiquidAI/LFM2.5-2.6B
@@ -329,6 +369,34 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Load time:** 925s
 - **Under load:** peak 96% GPU utilization, 76°C, 78W
 - **Tool calling:** does not work reliably
+
+### RecursiveSI/flint
+
+- **Size / format:** unknown size, BF16 (full size)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Best model for:** Most accurate (that isn't painfully slow)
+- **Strongest graded domains:** instruction (100/100), long_context (100/100), restraint (100/100)
+- **LocalScore / Hermes Score:** 84.5 / 64.7
+- **Biggest document it handled:** 58K tokens
+- **Best-case speed:** 23 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
+- **Load time:** 592s
+- **Under load:** peak 96% GPU utilization, 72°C, 66W
+- **Tool calling:** works
+
+### RecursiveSI/flint
+
+- **Size / format:** unknown size, BF16 (full size)
+- **Official recommendation status:** No specific official GB10 endorsement found for this exact repo — same architecture family as models that do get called out, but not confirmed itself.
+- **Strongest graded domains:** instruction (100/100), long_context (100/100), restraint (100/100)
+- **LocalScore / Hermes Score:** 84.1 / 62.4
+- **Biggest document it handled:** 58K tokens
+- **Best-case speed:** 25 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 32 concurrent sessions
+- **Under load:** peak 96% GPU utilization, 66°C, 37W
+- **Tool calling:** works
 
 ## Coming soon — queued, not yet benchmarked
 
@@ -390,7 +458,8 @@ For context — NVIDIA's own shortlist, independent of what this project has got
 Trending or requested models that turned out not to fit this hardware, or aren't loadable in vLLM (this project targets vLLM for now — SGLang support is future work, and GGUF-only releases are out of scope):
 
 - **thinkingmachines/Inkling** (975B total / 41B active (MoE)) — Too large even at NVFP4 (~490GB of weights alone) — needs multiple nodes, not a single GB10 box.
-- **prism-ml/Ternary-Bonsai** (1.58-bit ternary weights, 1.7B-27B) — Only published as GGUF/MLX — no vLLM-loadable format exists yet.
+- **prism-ml/Ternary-Bonsai** (1.58-bit ternary weights, 1.7B-27B) — Only published as GGUF/MLX — no vLLM-loadable format exists. The 2-9B size was benchmarked anyway through PrismML's llama.cpp fork (starred on the leaderboard); other sizes not run.
+- **Mia-AiLab/Qwen3.8-27B-EXL3-3.5bpw** (27B dense, EXL3 3.5bpw (exllamav3 only)) — Not loadable in vLLM. Served fine via exllamav3 + tabbyAPI built for aarch64, but decoded at only ~16 tok/s, so a full thinking-on suite would have taken most of a day — dropped from the batch.
 - **DeepSeek V4-Pro / V4-Flash (2026)** (1.6T / 284B total) — Smallest 2026 DeepSeek release is still 284B total — community recipes confirm this needs 2x DGX Spark nodes, not one.
 - **MiniMax M2.7 (full, un-pruned)** (230B total / 10B active (MoE)) — ~130GB at NVFP4 — confirmed 2x-Spark-node deployments only; use the REAP-pruned single-node variant queued above instead.
 - **GPT-OSS-20B / GPT-OSS-120B** (20B / 120B, MXFP4) — Requested, but released 2025-08-05 — dropped per this project's 2026-or-later rule for new candidates.

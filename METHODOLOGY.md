@@ -437,6 +437,54 @@ unremarkably on the others. Adding, removing, or redefining a category is a smal
 `leaderboard.py`, not a new benchmark run, since it's just a different slice of data already on
 disk.
 
+### Models served by a different engine than vLLM (marked `*` on the leaderboard)
+
+Everything above assumes the standard vLLM recipe. Two models in the 2026-10-24 batch have no
+vLLM-loadable build of the exact checkpoint, so they were served by the engine they actually ship for.
+They are marked `*` in every ranking table (with a footnote), and their `-nothink` companion rows
+inherit the star. **The benchmark itself is unchanged** -- same `eval --repeats 3`, `capacity`,
+`hermes`, `speed`, `checks` calls, `--max-tokens 16384`, `--timeout 900`, same `profiles/generated.json`
+task pool, same reasoning probe deciding whether a `-nothink` entry is added. Only the server differs,
+so treat the numbers as indicative rather than strictly apples-to-apples with the vLLM rows (different
+kernels, batching and scheduling; no vLLM tool-call parser). The exact command and engine version for
+each also appear in `results/DETAILED_LEADERBOARD.md`.
+
+- **`prism-ml/Ternary-Bonsai-2-9B-gguf`\*** -- ternary GGUF. Its `PQ2_0` tensor type only exists in
+  PrismML's llama.cpp fork (upstream rejects it as an unknown type). Built from
+  `PrismML-Eng/llama.cpp` branch `prism` (commit `23f6463`) with `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=121`.
+  Plain autoregressive decoding (the MTP/DFlash2 speculative variants in the repo are not used):
+  ```
+  llama-server -m Ternary-Bonsai-2-9B-PQ2_0.gguf --alias prism-ml/Ternary-Bonsai-2-9B-gguf \
+    --host 0.0.0.0 --port 8011 -ngl 99 -fa on --jinja -np 32 -c 524288 --kv-unified
+  ```
+  (32 parallel slots sharing one unified KV pool, so a single request can still use the full
+  262,144-token native window -- the llama.cpp analogue of vLLM's `--max-num-seqs 32+`.)
+- **`RecursiveSI/flint`\*** -- 39.8B/2.5B-active MoE with a custom `flint` architecture whose only
+  supported engine is SGLang (via the `flint_sglang` wheel in the model repo's `sglang/` kit). The kit
+  targets 141GB datacenter GPUs with FA3/FA4 attention, which a GB10 (sm121, 121GiB unified memory)
+  can't run, so this uses the GB10-built `scitrera/dgx-spark-sglang:0.5.17` image with the kit's wheel
+  installed and Triton attention/MoE instead:
+  ```
+  SGLANG_EXTERNAL_MODEL_PACKAGE=flint_sglang python3 -m sglang.launch_server \
+    --model-path RecursiveSI/flint --served-model-name RecursiveSI/flint --tp-size 1 \
+    --attention-backend triton --moe-runner-backend triton --enable-fp32-lm-head \
+    --context-length 131072 --chunked-prefill-size 4096 --swa-full-tokens-ratio 0.4 \
+    --mem-fraction-static 0.85 --max-running-requests 32 \
+    --tool-call-parser flint --reasoning-parser flint --grammar-backend flint
+  ```
+  Context is 131,072 (not the documented 262,144) to leave KV-cache headroom next to the 80GB of BF16
+  weights.
+
+**Bolt is not starred:** `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB` is GGUF-only, but NVIDIA publishes a
+BF16 sibling of the same model, `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (a Gemma-4 post-train), that
+the standard vLLM recipe serves with the model card's own `--tool-call-parser gemma4 --reasoning-parser
+gemma4`. That is the entry on the board; the 4GB GGUF itself was not benchmarked (a llama.cpp run was
+started and then discarded in favor of the vLLM run).
+
+**Tried and dropped:** `Mia-AiLab/Qwen3.8-27B-EXL3-3.5bpw` (exllamav3 + tabbyAPI; built from source
+for aarch64/sm121 and it served correctly) was dropped from this batch because it decoded at ~16 tok/s
+-- a full thinking-on suite would have taken most of a day -- so it has no leaderboard entry.
+
 ## What's not measured yet
 
 - **Context-handling and memory-management technique comparison.** The `speed` context probe
