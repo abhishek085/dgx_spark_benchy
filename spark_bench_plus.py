@@ -137,6 +137,10 @@ def chat_stream(endpoint, model, messages, max_tokens, *, temperature=0.3, tools
         # can be disabled per request"). Only meaningful for reasoning-capable models; harmless
         # no-op passthrough field for anything else.
         body["chat_template_kwargs"] = {"enable_thinking": False}
+        if "inkling" in model.lower():
+            # Inkling's template ignores enable_thinking; it reads reasoning_effort ("none" -> 0.0).
+            # Its model card notes the minimum still doesn't fully disable reasoning.
+            body["chat_template_kwargs"] = {"reasoning_effort": "none"}
     url = endpoint.rstrip("/") + "/chat/completions"
     key = os.environ.get("SPARK_BENCH_API_KEY") or os.environ.get("OPENAI_API_KEY") or "none"
     req = urllib.request.Request(url, data=json.dumps(body).encode(),

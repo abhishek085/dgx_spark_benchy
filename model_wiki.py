@@ -47,6 +47,13 @@ FAMILY_NOTES = [
     ("nemotron-3-nano-30b-a3b", "Nemotron 3 Nano",
      "NVIDIA's own official small reference model for DGX Spark — the primary example in "
      "NVIDIA's own DGX Spark playbook."),
+    ("inkling-2-mini", "Inkling 2 Mini",
+     "Officially supported on a single DGX Spark — Thinking Machines' own model card lists "
+     "1x DGX Spark as target hardware, and the checkpoint ships natively in mixed NVFP4/MXFP8 "
+     "(~20GB), so there is no separate Spark/CUDA build to look for. 26.4B total / 3.4B active "
+     "looped MoE (middle 12 layers run three times, ~5.4B effective active). Served here with "
+     "vLLM's own DGX Spark (GB10) recipe, which includes DSpark speculative decoding — the one "
+     "vLLM row on the leaderboard that isn't plain autoregressive decoding."),
     ("ornith", "Ornith 1.0",
      "Not an NVIDIA/HF/Unsloth official GB10 pick — a dense agentic-coding model built on "
      "Qwen 3.5 by deepreinforce-ai, tuned for terminal-based coding agents. Added on request."),

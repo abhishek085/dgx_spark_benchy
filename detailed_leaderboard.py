@@ -173,10 +173,10 @@ def render_config_table(server_config):
             f"{ctx} | {_f(cfg.get('load_time_s'), 0, 's')} |"
         )
     lines.append("")
-    lines.append("\\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see "
-                 "the Overall leaderboard footnote and METHODOLOGY.md.\n")
-    lines.append("\\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see "
-                 "the Overall leaderboard footnote and METHODOLOGY.md.\n")
+    lines.append("\\* comes with a caveat -- served through a different engine than vLLM (llama.cpp / "
+                 "SGLang), served with non-default vLLM settings from the model's own official recipe "
+                 "(e.g. speculative decoding), or a known parser gap. The exact reason for each is in "
+                 "the Overall leaderboard footnotes and METHODOLOGY.md.\n")
     lines.append("<details><summary>Full serve command per model</summary>\n")
     for label, cfg in sorted(server_config.items()):
         cmd = cfg.get("serve_command")

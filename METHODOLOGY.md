@@ -151,9 +151,11 @@ headroom under that instead of grazing it. (For reference: the box's own persona
 production server runs more conservatively still, since it runs unattended 24/7 with other things
 potentially sharing the box — that's a separate, hand-tuned deployment, not what's measured here.)
 
-**No speculative decoding (MTP or otherwise) is used anywhere in the benchmark harness.** Every
-number on the leaderboard comes from a model served exactly as shown below — plain autoregressive
-decoding, nothing more exotic than chunked prefill and prefix caching. If you see MTP mentioned
+**No speculative decoding (MTP or otherwise) is used anywhere in the benchmark harness**, with one
+starred exception: `thinkingmachines/Inkling-2-Mini`, whose own official vLLM DGX Spark recipe
+turns on DSpark (a draft head shipped inside the checkpoint) -- see "Inkling 2 Mini" below. Every
+other number on the leaderboard comes from a model served exactly as shown below — plain
+autoregressive decoding, nothing more exotic than chunked prefill and prefix caching. If you see MTP mentioned
 elsewhere for this box, that's a separate, hand-tuned production deployment being experimented
 with independently of this benchmark suite, not something reflected in any leaderboard number.
 
@@ -484,6 +486,50 @@ started and then discarded in favor of the vLLM run).
 **Tried and dropped:** `Mia-AiLab/Qwen3.8-27B-EXL3-3.5bpw` (exllamav3 + tabbyAPI; built from source
 for aarch64/sm121 and it served correctly) was dropped from this batch because it decoded at ~16 tok/s
 -- a full thinking-on suite would have taken most of a day -- so it has no leaderboard entry.
+
+### Inkling 2 Mini (added 2026-11-28) -- standard vLLM, but the model's own Spark recipe (`*`)
+
+`thinkingmachines/Inkling-2-Mini` (26.4B total / 3.4B active looped MoE, middle 12 layers run three
+times) is the official checkpoint, and it already *is* the DGX Spark build: it ships natively in mixed
+NVFP4/MXFP8 (~20GB) and its model card lists one DGX Spark as supported hardware. No
+NVIDIA-published or "Spark"/CUDA-specific repo exists; the community `*-NVFP4` uploads are re-quants
+or fine-tunes, so the official checkpoint is the baseline benchmarked here.
+
+It needs a vLLM build newer than any earlier run on this box (the August `nightly-aarch64` image has
+no `Inkling2LoopForConditionalGeneration`). A fresh `vllm/vllm-openai:nightly-aarch64` pull
+(`0.34.1rc1.dev319+g70b67cf80`, CUDA 13.0) has the architecture plus the `inkling` reasoning and
+tool-call parsers, and runs on this box's 580 driver. (The x86 nightly wheels are CUDA 13.2, which
+this driver would not cover.) The flags follow vLLM's own DGX Spark (GB10) recipe
+(`recipes.vllm.ai/thinkingmachines/Inkling-2-Mini?hardware=dgx_spark_gb10`) on top of the
+standard harness flags:
+
+```
+vllm serve thinkingmachines/Inkling-2-Mini ... --gpu-memory-utilization 0.9 \
+  --max-model-len 262144 --max-num-seqs 16 --max-num-batched-tokens 16384 \
+  --enable-chunked-prefill --enable-prefix-caching \
+  --reasoning-parser inkling --tool-call-parser inkling --enable-auto-tool-choice \
+  --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'
+```
+
+It is starred for three reasons:
+
+- **Speculative decoding is on.** The recipe enables DSpark, a draft head shipped *inside* the official
+  checkpoint, and it is how the model is meant to be served. That makes it the one exception to
+  "no speculative decoding anywhere" above. Its decode-speed columns are therefore not plain
+  autoregressive like every other vLLM row.
+- **`-nothink` is "minimum effort", not "off".** Inkling's chat template ignores `enable_thinking`. It
+  reads `reasoning_effort` (default 0.9), so `--no-think` sends `chat_template_kwargs:
+  {"reasoning_effort": "none"}` for this model (see `chat_stream` in `spark_bench_plus.py`). The model
+  card says the minimum does not fully disable reasoning. A spot check confirmed it still reasons, just
+  less (452 vs 507 reasoning chars on the same prompt).
+- **Agent scores reflect cautious behaviour under single-turn grading.** Tool calls parse correctly (a
+  direct replay returns a clean `get_weather({"city":"Paris"})`). Replaying the zero-scoring
+  orchestrator/Hermes tasks showed the model calling `check_calendar` or `read_file` first and waiting
+  for the result, asking for today's date before creating a "tomorrow 9 AM" reminder, and declining to
+  claim it "confirmed" a schedule it cannot see. These graders score only the first reply, so this
+  counts as a failure, same as for every other model. The orchestrator 0.25-0.31 accuracy and Hermes
+  quality 52-58 are real numbers for this harness, but they understate how the model would do in a
+  true multi-turn agent loop that feeds tool results back.
 
 ## What's not measured yet
 

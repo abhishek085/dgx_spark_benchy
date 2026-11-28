@@ -245,6 +245,33 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Max concurrent requests tested:** —
 - **Tool calling:** not yet tested
 
+### thinkingmachines/Inkling-2-Mini
+
+- **Size / format:** 26B, NVFP4 + MXFP8 mixed (4/8-bit)
+- **Official recommendation status:** Officially supported on a single DGX Spark — Thinking Machines' own model card lists 1x DGX Spark as target hardware, and the checkpoint ships natively in mixed NVFP4/MXFP8 (~20GB), so there is no separate Spark/CUDA build to look for. 26.4B total / 3.4B active looped MoE (middle 12 layers run three times, ~5.4B effective active). Served here with vLLM's own DGX Spark (GB10) recipe, which includes DSpark speculative decoding — the one vLLM row on the leaderboard that isn't plain autoregressive decoding.
+- **Strongest graded domains:** instruction (100/100), restraint (100/100), robustness (100/100)
+- **LocalScore / Hermes Score:** 85.5 / 49.3
+- **Biggest document it handled:** 133K tokens
+- **Best-case speed:** 27 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 8 concurrent sessions
+- **Load time:** 366s
+- **Under load:** peak 96% GPU utilization, 79°C, 75W
+- **Tool calling:** works
+
+### thinkingmachines/Inkling-2-Mini
+
+- **Size / format:** 26B, NVFP4 + MXFP8 mixed (4/8-bit)
+- **Official recommendation status:** Officially supported on a single DGX Spark — Thinking Machines' own model card lists 1x DGX Spark as target hardware, and the checkpoint ships natively in mixed NVFP4/MXFP8 (~20GB), so there is no separate Spark/CUDA build to look for. 26.4B total / 3.4B active looped MoE (middle 12 layers run three times, ~5.4B effective active). Served here with vLLM's own DGX Spark (GB10) recipe, which includes DSpark speculative decoding — the one vLLM row on the leaderboard that isn't plain autoregressive decoding.
+- **Strongest graded domains:** robustness (100/100), structured (100/100), tool_use (100/100)
+- **LocalScore / Hermes Score:** 84.6 / 48.5
+- **Biggest document it handled:** 133K tokens
+- **Best-case speed:** 32 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 8 concurrent sessions
+- **Under load:** peak 96% GPU utilization, 80°C, 78W
+- **Tool calling:** works
+
 ### nvidia/Gemma-4-26B-A4B-NVFP4
 
 - **Size / format:** 26B, NVFP4 (4-bit)

@@ -1,6 +1,6 @@
 # dgx_spark_benchy — detailed leaderboard
 
-_generated from `results/spark_bench_plus.csv`, 501 (model, profile, concurrency) rows across 21 models_
+_generated from `results/spark_bench_plus.csv`, 541 (model, profile, concurrency) rows across 22 models_
 
 *A companion to [LEADERBOARD.md](LEADERBOARD.md), not a replacement -- that one answers "which model should I pick" with composite scores; this one answers "exactly how was that number produced." See [METHODOLOGY.md](../METHODOLOGY.md) for how everything here is measured.*
 
@@ -27,14 +27,13 @@ _generated from `results/spark_bench_plus.csv`, 501 (model, profile, concurrency
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | — | — | 925s |
 | prism-ml/Ternary-Bonsai-2-9B-gguf* | prism-ml-ternary-bonsai-2-9b-gguf | llama.cpp 0.2.0-dev (build 1, commit 23f6463) | 256K tokens | 5s |
 | RecursiveSI/flint* | recursivesi-flint | SGLang 0.5.17 + flint_sglang 0.1.4 | 128K tokens | 592s |
+| thinkingmachines/Inkling-2-Mini* | thinkingmachines-inkling-2-mini | 0.34.1rc1.dev319+g70b67cf80 | 256K tokens | 366s |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | — | — | 221s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4 | — | — | 364s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4-boosted | — | — | 141s |
 | unsloth/Qwen3.8-27B-NVFP4 | unsloth-qwen38-27b-nvfp4-boosted-nothink | — | — | 141s |
 
-\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see the Overall leaderboard footnote and METHODOLOGY.md.
-
-\* served through a different engine than vLLM (llama.cpp / exllamav3 / SGLang) -- see the Overall leaderboard footnote and METHODOLOGY.md.
+\* comes with a caveat -- served through a different engine than vLLM (llama.cpp / SGLang), served with non-default vLLM settings from the model's own official recipe (e.g. speculative decoding), or a known parser gap. The exact reason for each is in the Overall leaderboard footnotes and METHODOLOGY.md.
 
 <details><summary>Full serve command per model</summary>
 
@@ -51,6 +50,11 @@ vllm serve nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 --host 0.0.0.0 --port 8000 -
 **recursivesi-flint**
 ```
 SGLANG_EXTERNAL_MODEL_PACKAGE=flint_sglang python3 -m sglang.launch_server --model-path /flintrepo/snapshots/2a247be0c0aec895ccb0ac7ca92229ec6df37288  --served-model-name RecursiveSI/flint --host 0.0.0.0 --port 30000 --tp-size 1  --attention-backend triton --moe-runner-backend triton --enable-fp32-lm-head  --context-length 131072 --chunked-prefill-size 4096 --swa-full-tokens-ratio 0.4  --mem-fraction-static 0.85 --max-running-requests 32  --tool-call-parser flint --reasoning-parser flint --grammar-backend flint "$@"
+```
+
+**thinkingmachines-inkling-2-mini**
+```
+vllm serve thinkingmachines/Inkling-2-Mini --host 0.0.0.0 --port 8000 --served-model-name thinkingmachines/Inkling-2-Mini --tensor-parallel-size 1 --trust-remote-code --gpu-memory-utilization 0.9 --max-model-len 262144 --max-num-seqs 16 --max-num-batched-tokens 16384 --enable-chunked-prefill --enable-prefix-caching --reasoning-parser inkling --tool-call-parser inkling --enable-auto-tool-choice --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'
 ```
 
 </details>
@@ -459,6 +463,46 @@ SGLANG_EXTERNAL_MODEL_PACKAGE=flint_sglang python3 -m sglang.launch_server --mod
 | prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 4 | 16384 | 88% | 254 / 389 | 15 / 16 | 71.9 | — |
 | prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 8 | 16384 | 88% | 584 / 754 | 18 / 94 | 52.0 | — |
 | prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf-nothink | hermes | 16 | 16384 | 68% | 1388 / 1771 | 31 / 46 | 35.0 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | chat_agent | 1 | 16384 | 100% | 2994 / 2994 | 4 / 4 | 221.3 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | chat_agent | 2 | 16384 | 50% | 5115 / 5182 | 4 / 5 | 231.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 1 | 16384 | 100% | 5810 / 5810 | 1 / 1 | 896.1 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 2 | 16384 | 100% | 5474 / 6123 | 1 / 2 | 652.4 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 4 | 16384 | 100% | 6536 / 8448 | 2 / 3 | 499.2 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 8 | 16384 | 100% | 9727 / 21920 | 3 / 5 | 575.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 16 | 16384 | 100% | 15714 / 22066 | 4 / 6 | 330.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | coding_agent | 32 | 16384 | 100% | 19474 / 36827 | 4 / 7 | 285.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 1 | 16384 | 0% | 13657 / 13657 | 1 / 1 | 1256.4 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 2 | 16384 | 50% | 2294 / 10435 | 1 / 4 | 496.2 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 4 | 16384 | 38% | 20425 / 27426 | 4 / 29 | 231.0 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 8 | 16384 | 38% | 18009 / 30836 | 5 / 6 | 484.8 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 16 | 16384 | 31% | 33336 / 71966 | 5 / 8 | 369.7 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | orchestrator | 32 | 16384 | 25% | 42954 / 92901 | 6 / 15 | 400.0 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | hermes | 1 | 16384 | 100% | 5758 / 5758 | 16 / 16 | 62.6 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | hermes | 2 | 16384 | 100% | 5285 / 8914 | 19 / 24 | 47.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | hermes | 4 | 16384 | 75% | 13866 / 17809 | 18 / 23 | 226.7 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | hermes | 8 | 16384 | 69% | 15774 / 40863 | 8 / 44 | 254.8 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 1 | 16384 | 0% | 2375 / 2375 | 9 / 9 | 115.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 2 | 16384 | 50% | 1666 / 2385 | 11 / 18 | 74.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 4 | 16384 | 100% | 4563 / 8659 | 10 / 20 | 166.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 8 | 16384 | 88% | 4678 / 7697 | 12 / 20 | 186.8 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 16 | 16384 | 75% | 8256 / 17605 | 20 / 34 | 115.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | chat_agent | 32 | 16384 | 78% | 15916 / 27361 | 14 / 46 | 128.1 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 1 | 16384 | 100% | 2055 / 2055 | 3 / 3 | 387.0 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 2 | 16384 | 100% | 3562 / 6103 | 1 / 2 | 571.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 4 | 16384 | 100% | 4604 / 6518 | 5 / 6 | 271.3 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 8 | 16384 | 100% | 7763 / 11195 | 4 / 9 | 333.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 16 | 16384 | 100% | 11380 / 14506 | 5 / 11 | 220.3 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | coding_agent | 32 | 16384 | 100% | 13371 / 24966 | 6 / 10 | 217.1 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 1 | 16384 | 0% | 6786 / 6786 | 3 / 3 | 323.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 2 | 16384 | 50% | 1640 / 5460 | 3 / 5 | 253.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 4 | 16384 | 50% | 8429 / 14195 | 5 / 6 | 318.0 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 8 | 16384 | 50% | 8536 / 12912 | 7 / 9 | 202.6 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 16 | 16384 | 38% | 12856 / 17473 | 6 / 15 | 159.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | orchestrator | 32 | 16384 | 31% | 19884 / 32917 | 8 / 29 | 142.2 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | hermes | 1 | 16384 | 100% | 4021 / 4021 | 20 / 20 | 49.9 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | hermes | 2 | 16384 | 100% | 3734 / 6241 | 18 / 26 | 46.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | hermes | 4 | 16384 | 75% | 9388 / 12284 | 20 / 21 | 132.5 | — |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | hermes | 8 | 16384 | 62% | 10347 / 16625 | 6 / 96 | 125.5 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 1 | — | 100% | 14803 / — | — / — | 2396.0 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 2 | — | 100% | 9098 / — | — / — | 657.8 | — |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | chat_agent | 4 | — | 100% | 22324 / — | — / — | 530.4 | — |

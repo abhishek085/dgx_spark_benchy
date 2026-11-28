@@ -51,6 +51,15 @@ _ALT_RECIPE_NOTE = (
 KNOWN_CAVEATS.update({
     "prism-ml-ternary-bonsai-2-9b-gguf": _ALT_RECIPE_NOTE % "llama.cpp, PrismML fork -- required for its PQ2_0 ternary GGUF type",
     "recursivesi-flint": _ALT_RECIPE_NOTE % "SGLang, the only engine Flint supports",
+    "thinkingmachines-inkling-2-mini":
+        "Served on the standard vLLM engine but with vLLM's own DGX Spark recipe for this model, "
+        "which -- unlike every other vLLM row -- turns on speculative decoding (DSpark, a draft "
+        "head shipped inside the official checkpoint), so its decode speed is not plain "
+        "autoregressive like the rest. Its -nothink row uses reasoning_effort=\"none\" (the model's "
+        "own minimum; per its model card this lowers but does not fully disable reasoning). Its "
+        "low agent (orchestrator/Hermes) scores are mostly real behaviour under single-turn "
+        "grading: it calls one tool and waits for the result, or asks for a missing date, rather "
+        "than chaining every call in one reply. See METHODOLOGY.md.",
 })
 
 
@@ -108,14 +117,28 @@ def _num(v):
 def _approx_size_b(model_name):
     """Best-effort parameter count in billions parsed from the model name (e.g. '...-70B...',
     '...-35B-A3B...' -> 35.0). Used only for the leaderboard's smallest/largest-fit callout."""
+    n = (model_name or "").lower()
+    for key, (size_b, _) in KNOWN_MODEL_FACTS.items():
+        if key in n:
+            return size_b
     m = re.search(r"(\d+(?:\.\d+)?)B", model_name or "", re.IGNORECASE)
     return float(m.group(1)) if m else None
+
+
+# Size/format for repos whose name carries neither (checked against the model card), keyed by a
+# lowercase substring of the repo name.
+KNOWN_MODEL_FACTS = {
+    "thinkingmachines/inkling-2-mini": (26.4, "NVFP4 + MXFP8 mixed (4/8-bit)"),
+}
 
 
 def _precision(model_name):
     """Best-effort compression format parsed from the model name -- plain-language answer to
     'is this the small/fast version or the full-size one'."""
     n = (model_name or "").lower()
+    for key, (_, precision) in KNOWN_MODEL_FACTS.items():
+        if key in n:
+            return precision
     if "nvfp4" in n:
         return "NVFP4 (4-bit)"
     if "awq" in n:

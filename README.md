@@ -56,7 +56,7 @@ commands and output.
 
 ## Latest results
 
-18 models benchmarked so far on this box (the leaderboard shows one row per model — publisher
+19 models benchmarked so far on this box (the leaderboard shows one row per model — publisher
 duplicates of the same underlying release, and lower-scoring `-nothink`/`-boosted` serving
 variants, are folded into whichever scored highest for that variant; a reasoning model's
 thinking-on and thinking-off entries are always kept as separate rows, since those are genuinely
@@ -64,6 +64,13 @@ different, both-real ways to run it). Right now:
 
 - **🏆 No.1 overall quality:** `nvidia/Qwen3.6-35B-A3B-NVFP4` (thinking disabled) — LocalScore 92.0/100
 - **🤖 No.1 for a personal-agent harness:** `nvidia/Qwen3.6-27B-NVFP4` (thinking disabled) — Hermes Score 82.1/100
+- **🆕 Newest entry (2026-11-28):** `thinkingmachines/Inkling-2-Mini` — the official checkpoint is
+  already the DGX Spark build (native NVFP4/MXFP8, ~20GB, Spark listed on its model card), served with
+  vLLM's own GB10 recipe. **LocalScore 85.5/100 (No.3 overall)** with reasoning on, 84.6 at minimum
+  reasoning effort, but only **Hermes Score 49.3**, because it calls one tool and waits, or asks for a
+  missing date, where single-turn grading wants the whole chain in one reply. Starred: it is the one
+  vLLM row using speculative decoding (DSpark, per its official recipe). Details in
+  [METHODOLOGY.md](METHODOLOGY.md).
 
 **Methodology headline (2026-08-16):** a transcript-first audit found that three models —
 `RedHatAI/Muse-Glimmer-30B-NVFP4`, `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`, and

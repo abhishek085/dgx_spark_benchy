@@ -1,6 +1,6 @@
 # dgx_spark_benchy leaderboard
 
-_generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
+_generated from `results/spark_bench_plus.csv`, 22 labeled run(s)_
 
 ## No.1 picks
 
@@ -43,6 +43,8 @@ _generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4-boosted-nothink | 92.0 | 86.7 | 100.0 | 97.0 | 93.1 | 316.9 | 2026-08-14T18:49:09 |
 | prism-ml/Ternary-Bonsai-2-9B-gguf* | prism-ml-ternary-bonsai-2-9b-gguf-nothink | 88.0 | 78.3 | 95.0 | 100.0 | 92.7 | 68.1 | 2026-10-24T18:13:32 |
+| thinkingmachines/Inkling-2-Mini* | thinkingmachines-inkling-2-mini | 85.5 | 88.0 | 95.2 | 100.0 | 58.2 | 276.2 | 2026-11-28T12:51:30 |
+| thinkingmachines/Inkling-2-Mini* | thinkingmachines-inkling-2-mini-nothink | 84.6 | 83.6 | 90.0 | 100.0 | 67.6 | 166.9 | 2026-11-28T13:15:27 |
 | prism-ml/Ternary-Bonsai-2-9B-gguf* | prism-ml-ternary-bonsai-2-9b-gguf | 84.5 | 83.6 | 99.7 | 100.0 | 59.5 | 674.0 | 2026-10-24T18:02:17 |
 | RecursiveSI/flint* | recursivesi-flint | 84.5 | 88.2 | 96.9 | 100.0 | 51.4 | 173.3 | 2026-10-24T23:42:42 |
 | RecursiveSI/flint* | recursivesi-flint-nothink | 84.1 | 86.1 | 94.6 | 100.0 | 55.5 | 148.4 | 2026-10-25T01:18:18 |
@@ -63,6 +65,7 @@ _generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
 | RedHatAI/Muse-Glimmer-30B-NVFP4* | muse-glimmer-30b-nvfp4 | 54.2 | 63.9 | 100.0 | 15.3 | 37.2 | 22.2 | 2026-08-16T13:55:37 |
 
 \* Not served through the standard vLLM recipe every other entry uses, because no vLLM-loadable build of this exact checkpoint exists -- so its numbers come from a different inference engine (llama.cpp, PrismML fork -- required for its PQ2_0 ternary GGUF type) and are not strictly apples-to-apples with the vLLM rows (different kernels, batching and scheduling, and no vLLM tool-call parser; the eval/capacity/hermes/speed/checks suite and its settings are otherwise identical). Exact command in the Detailed leaderboard and METHODOLOGY.md.
+\* Served on the standard vLLM engine but with vLLM's own DGX Spark recipe for this model, which -- unlike every other vLLM row -- turns on speculative decoding (DSpark, a draft head shipped inside the official checkpoint), so its decode speed is not plain autoregressive like the rest. Its -nothink row uses reasoning_effort="none" (the model's own minimum; per its model card this lowers but does not fully disable reasoning). Its low agent (orchestrator/Hermes) scores are mostly real behaviour under single-turn grading: it calls one tool and waits for the result, or asks for a missing date, rather than chaining every call in one reply. See METHODOLOGY.md.
 \* Not served through the standard vLLM recipe every other entry uses, because no vLLM-loadable build of this exact checkpoint exists -- so its numbers come from a different inference engine (SGLang, the only engine Flint supports) and are not strictly apples-to-apples with the vLLM rows (different kernels, batching and scheduling, and no vLLM tool-call parser; the eval/capacity/hermes/speed/checks suite and its settings are otherwise identical). Exact command in the Detailed leaderboard and METHODOLOGY.md.
 \* No vLLM-compatible tool-call/reasoning parser exists for this model's custom "Onyx ATEM" chat template -- confirmed 2026-08-16, no matching vLLM plugin available. A harness-side workaround (spark_bench_plus.py's chat_stream) strips its raw reasoning text before grading, which should help plain-text domains, but its tool calls are also raw text that never reaches vLLM's tool_calls field, so tool-use-dependent numbers specifically may still understate this model's real capability. See METHODOLOGY.md.
 
@@ -81,6 +84,8 @@ _generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
 | prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | 32 | 32 | 32 | ✅ |
 | nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | nvidia-nvidia-nemotron-35-bolt-e4b-bf16 | 32 | 32 | 32 | ✅ |
 | RecursiveSI/flint | recursivesi-flint | 32 | 32 | 32 | ✅ |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | 32 | 32 | 2 | ✅ |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | 32 | 32 | 32 | ✅ |
 | nvidia/Gemma-4-31B-IT-NVFP4 | nvidia-gemma-4-31b-it-nvfp4 | 16 | 32 | 32 | ✅ |
 | nvidia/Gemma-4-26B-A4B-NVFP4 | nvidia-gemma-4-26b-a4b-nvfp4 | 16 | 32 | 32 | ✅ |
 | google/gemma-4-12B-it | google-gemma-4-12b-it | 16 | 32 | 32 | ✅ |
@@ -114,7 +119,9 @@ _generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
 | google/gemma-4-E4B-it | google-gemma-4-e4b-it | 54.3 | 53.5 | 25.0 | 100.0 | 4B |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | 50.5 | 46.1 | 25.0 | 100.0 | — |
 | RedHatAI/Muse-Glimmer-30B-NVFP4 | muse-glimmer-30b-nvfp4 | 50.2 | 45.5 | 25.0 | 100.0 | 30B |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | 49.3 | 58.1 | 50.0 | 26.0 | 26B |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 49.1 | 58.1 | 50.0 | 25.5 | 35B |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | 48.5 | 52.0 | 50.0 | 37.3 | 26B |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | 46.6 | 38.2 | 25.0 | 100.0 | 3B |
 | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | nvidia-nvidia-nemotron-3-nano-30b-a3b-nvfp4 | 46.5 | 45.5 | 12.5 | 100.0 | 30B |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 37.2 | 45.5 | 25.0 | 35.0 | 30B |
@@ -148,9 +155,11 @@ _generated from `results/spark_bench_plus.csv`, 20 labeled run(s)_
 | nvidia/Qwen3.6-27B-NVFP4 | nvidia-qwen36-27b-nvfp4 | 🧠 yes | 10 tok/s @3K tokens | 2 tok/s @124K tokens | 20% | 10 tok/s |
 | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | nemotron-3.5-lightning-30b-a3b-nvfp4 | 🧠 yes | 64 tok/s @4K tokens | 12 tok/s @133K tokens | 19% | 85 tok/s |
 | prism-ml/Ternary-Bonsai-2-9B-gguf | prism-ml-ternary-bonsai-2-9b-gguf | 🧠 yes | 39 tok/s @3K tokens | 6 tok/s @124K tokens | 16% | 39 tok/s |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini | 🧠 yes | 27 tok/s @4K tokens | 4 tok/s @133K tokens | 14% | 27 tok/s |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | 🧠 yes | 58 tok/s @3K tokens | 8 tok/s @124K tokens | 13% | 58 tok/s |
+| thinkingmachines/Inkling-2-Mini | thinkingmachines-inkling-2-mini-nothink | 🧠 yes | 32 tok/s @4K tokens | 4 tok/s @133K tokens | 13% | 32 tok/s |
 
-**Reasoning models average stability: 45%** (n=10) vs. **non-reasoning models: 85%** (n=9) — reasoning models degrade more at long context on this box.
+**Reasoning models average stability: 40%** (n=12) vs. **non-reasoning models: 85%** (n=9) — reasoning models degrade more at long context on this box.
 
 **Most stable at long context:** RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (96% stability) — the pick for a harness that regularly hands over long documents, not just short prompts.  
 **Fastest single-context peak (no quality filter):** RedHatAI/Muse-Glimmer-30B-NVFP4 (muse-glimmer-30b-nvfp4) (210 tok/s) — the raw ceiling, irrespective of whether the answer was actually any good.
