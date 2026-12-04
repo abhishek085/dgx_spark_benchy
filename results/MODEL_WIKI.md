@@ -93,6 +93,33 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Under load:** peak 96% GPU utilization, 64°C, 49W
 - **Tool calling:** works
 
+### Qwen/Qwen4-35B-A3B
+
+- **Size / format:** 35B, BF16 (full size)
+- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 precision on request; BF16 only just fits in the Spark's 128GB, which limits context and concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets.
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
+- **LocalScore / Hermes Score:** 82.5 / 39.4
+- **Biggest document it handled:** 15K tokens
+- **Best-case speed:** 138 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 2 concurrent sessions
+- **Load time:** 132s
+- **Under load:** peak 96% GPU utilization, 69°C, 68W
+- **Tool calling:** works
+
+### Qwen/Qwen4-35B-A3B
+
+- **Size / format:** 35B, BF16 (full size)
+- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 precision on request; BF16 only just fits in the Spark's 128GB, which limits context and concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets.
+- **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
+- **LocalScore / Hermes Score:** 77.0 / 77.0
+- **Biggest document it handled:** 15K tokens
+- **Best-case speed:** 36 tokens/sec
+- **Max concurrent requests tested:** 32
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
+- **Under load:** peak 96% GPU utilization, 69°C, 67W
+- **Tool calling:** works
+
 ### nvidia/Gemma-4-31B-IT-NVFP4
 
 - **Size / format:** 31B, NVFP4 (4-bit)

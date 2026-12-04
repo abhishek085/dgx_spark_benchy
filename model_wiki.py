@@ -54,6 +54,12 @@ FAMILY_NOTES = [
      "looped MoE (middle 12 layers run three times, ~5.4B effective active). Served here with "
      "vLLM's own DGX Spark (GB10) recipe, which includes DSpark speculative decoding — the one "
      "vLLM row on the leaderboard that isn't plain autoregressive decoding."),
+    ("qwen4-35b-a3b", "Qwen4 35B-A3B",
+     "Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings "
+     "and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX "
+     "Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 "
+     "precision on request; BF16 only just fits in the Spark's 128GB, which limits context and "
+     "concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets."),
     ("ornith", "Ornith 1.0",
      "Not an NVIDIA/HF/Unsloth official GB10 pick — a dense agentic-coding model built on "
      "Qwen 3.5 by deepreinforce-ai, tuned for terminal-based coding agents. Added on request."),

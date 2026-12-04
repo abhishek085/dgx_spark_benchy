@@ -60,6 +60,14 @@ KNOWN_CAVEATS.update({
         "low agent (orchestrator/Hermes) scores are mostly real behaviour under single-turn "
         "grading: it calls one tool and waits for the result, or asks for a missing date, rather "
         "than chaining every call in one reply. See METHODOLOGY.md.",
+    "qwen-qwen4-35b-a3b":
+        "Full-precision BF16 checkpoint, served on vLLM's own Qwen4 image with the model's DGX Spark "
+        "recipe, which -- like Inkling -- turns on speculative decoding (MTP, a draft head inside the "
+        "official checkpoint), so decode speed is not plain autoregressive. BF16 only just fits: its "
+        "106GiB of weights (incl. a 38GiB n-gram table kept in GPU memory) leave ~46K tokens of KV "
+        "cache, so it was served at a 32K context (not 262K) with a smaller 4096-token prefill chunk, "
+        "which caps the long-context sweep at 16K and limits how many long conversations fit at once. "
+        "The official FP8/NVFP4 builds would not have these limits. See METHODOLOGY.md.",
 })
 
 
@@ -230,7 +238,16 @@ def build_entries(rows):
             latest_run_id = max(ctx_candidates, key=lambda c: c[1])[0]
             series = sorted({(c[2], c[3]) for c in ctx_candidates if c[0] == latest_run_id})
             e["context_scaling"] = series
-            if len(series) >= 2:
+            # Only compare endpoints that agree on whether hidden reasoning ran. decode_tps divides
+            # completion_tokens (which include reasoning tokens) by the window after the first
+            # VISIBLE token, so a point where the model thought first and then answered briefly
+            # reads as several times faster than a no-reasoning point at another context.
+            # Confirmed 2026-12-04: Qwen/Qwen4-35B-A3B's sweep had no reasoning at 4K (31 tok/s)
+            # and 6s of reasoning at 16K (138 tok/s) -> a bogus "441% stability".
+            reasoned_ctx = {int(_num(r["context"])) for r in tier2_rows
+                            if r["run_id"] == latest_run_id and r["metric"] == "reasoning_ms"
+                            and _num(r["context"]) is not None and (_num(r["value"]) or 0) > 200}
+            if len(series) >= 2 and (series[0][0] in reasoned_ctx) == (series[-1][0] in reasoned_ctx):
                 smallest_tps, largest_tps = series[0][1], series[-1][1]
                 e["ctx_stability_pct"] = (100.0 * largest_tps / smallest_tps) if smallest_tps else None
 
