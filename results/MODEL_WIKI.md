@@ -93,31 +93,31 @@ Open an issue on [the repo](https://github.com/abhishek085/dgx_spark_benchy/issu
 - **Under load:** peak 96% GPU utilization, 64°C, 49W
 - **Tool calling:** works
 
-### Qwen/Qwen4-35B-A3B
+### Qwen/Qwen4-35B-A3B-FP8
 
-- **Size / format:** 35B, BF16 (full size)
-- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 precision on request; BF16 only just fits in the Spark's 128GB, which limits context and concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets.
+- **Size / format:** 35B, FP8 (8-bit)
+- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe for Qwen's own FP8 checkpoint, which is what is benchmarked here (37.6GiB of GPU weights, full 262K context). The BF16 original was also tested and only just fits in 128GB (32K context, ~46K-token KV pool); FP8 scored better on 3 of 4 headline numbers.
 - **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
-- **LocalScore / Hermes Score:** 82.5 / 39.4
-- **Biggest document it handled:** 15K tokens
-- **Best-case speed:** 138 tokens/sec
+- **LocalScore / Hermes Score:** 83.4 / 66.7
+- **Biggest document it handled:** 124K tokens
+- **Best-case speed:** 34 tokens/sec
 - **Max concurrent requests tested:** 32
-- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 2 concurrent sessions
-- **Load time:** 132s
-- **Under load:** peak 96% GPU utilization, 69°C, 68W
+- **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 256 concurrent sessions
+- **Load time:** 151s
+- **Under load:** peak 96% GPU utilization, 73°C, 75W
 - **Tool calling:** works
 
-### Qwen/Qwen4-35B-A3B
+### Qwen/Qwen4-35B-A3B-FP8
 
-- **Size / format:** 35B, BF16 (full size)
-- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 precision on request; BF16 only just fits in the Spark's 128GB, which limits context and concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets.
-- **Strongest graded domains:** long_context (100/100), restraint (100/100), robustness (100/100)
-- **LocalScore / Hermes Score:** 77.0 / 77.0
-- **Biggest document it handled:** 15K tokens
-- **Best-case speed:** 36 tokens/sec
+- **Size / format:** 35B, FP8 (8-bit)
+- **Official recommendation status:** Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX Spark (GB10) recipe for Qwen's own FP8 checkpoint, which is what is benchmarked here (37.6GiB of GPU weights, full 262K context). The BF16 original was also tested and only just fits in 128GB (32K context, ~46K-token KV pool); FP8 scored better on 3 of 4 headline numbers.
+- **Strongest graded domains:** robustness (100/100), structured (100/100), visual (100/100)
+- **LocalScore / Hermes Score:** 73.3 / 79.0
+- **Biggest document it handled:** 124K tokens
+- **Best-case speed:** 38 tokens/sec
 - **Max concurrent requests tested:** 32
 - **Hermes-shaped traffic (tool chains, web search, long-context recall) tested up to:** 16 concurrent sessions
-- **Under load:** peak 96% GPU utilization, 69°C, 67W
+- **Under load:** peak 96% GPU utilization, 74°C, 74W
 - **Tool calling:** works
 
 ### nvidia/Gemma-4-31B-IT-NVFP4

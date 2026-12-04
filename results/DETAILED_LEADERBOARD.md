@@ -1,6 +1,6 @@
 # dgx_spark_benchy — detailed leaderboard
 
-_generated from `results/spark_bench_plus.csv`, 584 (model, profile, concurrency) rows across 23 models_
+_generated from `results/spark_bench_plus.csv`, 591 (model, profile, concurrency) rows across 23 models_
 
 *A companion to [LEADERBOARD.md](LEADERBOARD.md), not a replacement -- that one answers "which model should I pick" with composite scores; this one answers "exactly how was that number produced." See [METHODOLOGY.md](../METHODOLOGY.md) for how everything here is measured.*
 
@@ -26,7 +26,7 @@ _generated from `results/spark_bench_plus.csv`, 584 (model, profile, concurrency
 | nvidia/Qwen3.6-35B-A3B-NVFP4 | nvidia-qwen36-35b-a3b-nvfp4-boosted-nothink | — | — | 121s |
 | poolside/Laguna-S-2.1-NVFP4 | poolside-laguna-s-21-nvfp4 | — | — | 925s |
 | prism-ml/Ternary-Bonsai-2-9B-gguf* | prism-ml-ternary-bonsai-2-9b-gguf | llama.cpp 0.2.0-dev (build 1, commit 23f6463) | 256K tokens | 5s |
-| Qwen/Qwen4-35B-A3B* | qwen-qwen4-35b-a3b | 0.1.dev26393+gf247de72b | 32K tokens | 132s |
+| Qwen/Qwen4-35B-A3B-FP8* | qwen-qwen4-35b-a3b-fp8 | 0.1.dev26393+gf247de72b | 256K tokens | 151s |
 | RecursiveSI/flint* | recursivesi-flint | SGLang 0.5.17 + flint_sglang 0.1.4 | 128K tokens | 592s |
 | thinkingmachines/Inkling-2-Mini* | thinkingmachines-inkling-2-mini | 0.34.1rc1.dev319+g70b67cf80 | 256K tokens | 366s |
 | unsloth/Qwen3.6-35B-A3B-NVFP4 | unsloth-qwen36-35b-a3b-nvfp4 | — | — | 221s |
@@ -48,9 +48,9 @@ vllm serve nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 --host 0.0.0.0 --port 8000 -
 /home/admin/llm-workspace/external/prism/src/build/bin/llama-server -m <hf-cache>/Ternary-Bonsai-2-9B-PQ2_0.gguf --alias prism-ml/Ternary-Bonsai-2-9B-gguf --host 0.0.0.0 --port 8011 -ngl 99 -fa on --jinja -np 32 -c 524288 --kv-unified
 ```
 
-**qwen-qwen4-35b-a3b**
+**qwen-qwen4-35b-a3b-fp8**
 ```
-VLLM_USE_RUST_FRONTEND=1 VLLM_ENGINE_READY_TIMEOUT_S=1800 vllm serve Qwen/Qwen4-35B-A3B --host 0.0.0.0 --port 8000 --served-model-name Qwen/Qwen4-35B-A3B --tensor-parallel-size 1 --trust-remote-code --gpu-memory-utilization 0.92 --max-model-len 32768 --max-num-seqs 16 --max-num-batched-tokens 4096 --enable-chunked-prefill --enable-prefix-caching --disable-flashinfer-autotune --attention-config.indexer_kv_dtype fp8 --kv-cache-dtype fp8 --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}' --engram-config '{"cpu_offload":false}'
+VLLM_USE_RUST_FRONTEND=1 VLLM_ENGINE_READY_TIMEOUT_S=1800 vllm serve Qwen/Qwen4-35B-A3B-FP8 --host 0.0.0.0 --port 8000 --served-model-name Qwen/Qwen4-35B-A3B-FP8 --tensor-parallel-size 1 --trust-remote-code --gpu-memory-utilization 0.75 --max-model-len 262144 --max-num-seqs 64 --max-num-batched-tokens 16384 --enable-chunked-prefill --enable-prefix-caching --disable-flashinfer-autotune --attention-config.indexer_kv_dtype fp8 --kv-cache-dtype fp8 --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
 ```
 
 **recursivesi-flint**
@@ -89,49 +89,56 @@ vllm serve thinkingmachines/Inkling-2-Mini --host 0.0.0.0 --port 8000 --served-m
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 1 | — | 100% | 56 / — | — / — | — | — |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 2 | — | 100% | 58 / — | — / — | — | — |
 | LiquidAI/LFM2.5-2.6B | liquidai-lfm25-26b | hermes | 4 | — | 73% | 59 / — | — / — | — | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 1 | 16384 | 100% | 660 / 660 | 27 / 27 | 37.3 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 2 | 16384 | 100% | 792 / 3104 | 16 / 26 | 51.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 4 | 16384 | 100% | 5657 / 27267 | 22 / 38 | 51.3 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 8 | 16384 | 100% | 12001 / 31680 | 25 / 36 | 51.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 16 | 16384 | 89% | 38222 / 83818 | 21 / 181 | 48.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | chat_agent | 32 | 16384 | 86% | 88432 / 145113 | 22 / 230 | 51.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 1 | 16384 | 100% | 818 / 818 | 14 / 14 | 73.2 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 2 | 16384 | 100% | 621 / 1536 | 15 / 22 | 55.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 4 | 16384 | 100% | 4478 / 10099 | 14 / 23 | 86.6 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 8 | 16384 | 100% | 11958 / 16272 | 19 / 31 | 64.5 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 16 | 16384 | 100% | 13278 / 22540 | 25 / 31 | 49.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | coding_agent | 32 | 16384 | 100% | 30958 / 51816 | 27 / 32 | 48.2 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 1 | 16384 | 0% | 2268 / 2268 | 12 / 12 | 81.1 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 2 | 16384 | 50% | 2311 / 3364 | 10 / 34 | 66.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 4 | 16384 | 30% | 8333 / 20739 | 14 / 38 | 70.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 8 | 16384 | 44% | 15416 / 23563 | 16 / 37 | 69.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 16 | 16384 | 39% | 32273 / 62880 | 16 / 419 | 60.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | orchestrator | 32 | 16384 | 32% | 64604 / 108841 | 17 / 2112 | 51.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | hermes | 1 | 16384 | 100% | 3033 / 3033 | 16 / 16 | 63.6 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b | hermes | 2 | 16384 | 50% | 4445 / 5722 | 18 / 22 | 50.4 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 1 | 16384 | 100% | 205 / 205 | 31 / 31 | 32.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 2 | 16384 | 100% | 232 / 234 | 33 / 42 | 27.1 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 4 | 16384 | 100% | 266 / 3148 | 40 / 62 | 24.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 8 | 16384 | 100% | 3070 / 6702 | 47 / 56 | 23.1 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 16 | 16384 | 81% | 7997 / 20708 | 46 / 57 | 22.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | chat_agent | 32 | 16384 | 81% | 44373 / 66671 | 41 / 56 | 23.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 1 | 16384 | 100% | 235 / 235 | 24 / 24 | 40.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 2 | 16384 | 100% | 260 / 260 | 24 / 27 | 39.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 4 | 16384 | 100% | 284 / 1850 | 32 / 34 | 31.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 8 | 16384 | 100% | 1926 / 3646 | 34 / 38 | 30.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 16 | 16384 | 100% | 4959 / 10255 | 34 / 37 | 29.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | coding_agent | 32 | 16384 | 100% | 11766 / 22346 | 36 / 42 | 27.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 1 | 16384 | 0% | 253 / 253 | 32 / 32 | 31.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 2 | 16384 | 50% | 357 / 2031 | 27 / 34 | 33.3 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 4 | 16384 | 75% | 2379 / 2717 | 42 / 48 | 26.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 8 | 16384 | 50% | 5057 / 7940 | 40 / 126 | 22.2 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 16 | 16384 | 41% | 9656 / 24039 | 41 / 155 | 21.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | orchestrator | 32 | 16384 | 42% | 24799 / 42673 | 45 / 922 | 19.0 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | hermes | 1 | 16384 | 100% | 206 / 206 | 26 / 26 | 38.7 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | hermes | 2 | 16384 | 100% | 202 / 203 | 29 / 30 | 33.8 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | hermes | 4 | 16384 | 75% | 352 / 2098 | 36 / 41 | 28.2 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | hermes | 8 | 16384 | 81% | 6476 / 8325 | 45 / 117 | 23.9 | — |
-| Qwen/Qwen4-35B-A3B | qwen-qwen4-35b-a3b-nothink | hermes | 16 | 16384 | 69% | 10052 / 24589 | 42 / 132 | 22.8 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 1 | 16384 | 100% | 619 / 619 | 18 / 18 | 56.2 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 2 | 16384 | 100% | 727 / 2671 | 14 / 24 | 56.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 4 | 16384 | 100% | 5176 / 22525 | 25 / 34 | 53.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 8 | 16384 | 90% | 5395 / 28443 | 29 / 56 | 42.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 16 | 16384 | 79% | 9250 / 41395 | 35 / 68 | 39.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | chat_agent | 32 | 16384 | 88% | 14446 / 46574 | 49 / 92 | 42.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 1 | 16384 | 100% | 762 / 762 | 13 / 13 | 75.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 2 | 16384 | 100% | 901 / 1589 | 14 / 17 | 66.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 4 | 16384 | 100% | 5343 / 8567 | 21 / 28 | 93.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 8 | 16384 | 100% | 4032 / 8130 | 22 / 44 | 60.2 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 16 | 16384 | 100% | 1347 / 7306 | 49 / 54 | 29.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | coding_agent | 32 | 16384 | 100% | 2922 / 14166 | 58 / 72 | 34.5 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 1 | 16384 | 0% | 2861 / 2861 | 10 / 10 | 103.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 2 | 16384 | 50% | 2229 / 3266 | 10 / 32 | 64.5 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 4 | 16384 | 38% | 8746 / 22176 | 13 / 40 | 83.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 8 | 16384 | 44% | 5186 / 15430 | 19 / 56 | 70.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 16 | 16384 | 41% | 8931 / 18088 | 21 / 70 | 41.1 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | orchestrator | 32 | 16384 | 27% | 10928 / 27458 | 32 / 108 | 39.6 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 1 | 16384 | 0% | 2748 / 2748 | 16 / 16 | 64.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 2 | 16384 | 0% | 2138 / 2936 | 21 / 24 | 44.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 4 | 16384 | 50% | 3674 / 4296 | 21 / 24 | 51.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 8 | 16384 | 50% | 8248 / 19804 | 26 / 42 | 59.9 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 16 | 16384 | 44% | 11974 / 22218 | 28 / 71 | 37.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 32 | 16384 | 51% | 14524 / 37087 | 46 / 105 | 31.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 64 | 16384 | 51% | 30973 / 71259 | 47 / 255 | 46.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 128 | 16384 | 52% | 60132 / 131241 | 46 / 89 | 35.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8 | hermes | 256 | 16384 | 50% | 138606 / 272516 | 44 / 79 | 43.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 1 | 16384 | 100% | 194 / 194 | 30 / 30 | 32.9 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 2 | 16384 | 100% | 212 / 213 | 28 / 35 | 32.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 4 | 16384 | 100% | 253 / 254 | 40 / 59 | 27.5 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 8 | 16384 | 100% | 282 / 284 | 60 / 74 | 20.2 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 16 | 16384 | 81% | 415 / 417 | 65 / 92 | 15.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | chat_agent | 32 | 16384 | 81% | 561 / 3425 | 94 / 130 | 11.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 1 | 16384 | 100% | 212 / 212 | 21 / 21 | 47.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 2 | 16384 | 100% | 228 / 229 | 22 / 25 | 42.9 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 4 | 16384 | 100% | 256 / 256 | 33 / 36 | 33.2 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 8 | 16384 | 100% | 297 / 298 | 41 / 45 | 25.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 16 | 16384 | 100% | 381 / 384 | 51 / 63 | 19.2 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | coding_agent | 32 | 16384 | 100% | 530 / 2597 | 68 / 76 | 14.8 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 1 | 16384 | 0% | 219 / 219 | 24 / 24 | 41.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 2 | 16384 | 50% | 304 / 1905 | 27 / 32 | 34.3 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 4 | 16384 | 50% | 348 / 2548 | 40 / 43 | 27.8 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 8 | 16384 | 88% | 3061 / 3328 | 56 / 57 | 20.8 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 16 | 16384 | 38% | 761 / 4549 | 69 / 92 | 15.1 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | orchestrator | 32 | 16384 | 38% | 1271 / 11773 | 85 / 135 | 11.7 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | hermes | 1 | 16384 | 100% | 194 / 194 | 23 / 23 | 42.8 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | hermes | 2 | 16384 | 100% | 193 / 194 | 26 / 27 | 37.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | hermes | 4 | 16384 | 75% | 306 / 307 | 35 / 36 | 29.0 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | hermes | 8 | 16384 | 81% | 412 / 414 | 51 / 54 | 21.4 | — |
+| Qwen/Qwen4-35B-A3B-FP8 | qwen-qwen4-35b-a3b-fp8-nothink | hermes | 16 | 16384 | 66% | 613 / 616 | 66 / 74 | 17.0 | — |
 | RecursiveSI/flint | recursivesi-flint | chat_agent | 1 | 16384 | 100% | 1508 / 1508 | 14 / 14 | 69.0 | — |
 | RecursiveSI/flint | recursivesi-flint | chat_agent | 2 | 16384 | 100% | 1711 / 15189 | 17 / 18 | 58.7 | — |
 | RecursiveSI/flint | recursivesi-flint | chat_agent | 4 | 16384 | 100% | 9439 / 24743 | 24 / 28 | 67.3 | — |

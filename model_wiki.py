@@ -57,9 +57,9 @@ FAMILY_NOTES = [
     ("qwen4-35b-a3b", "Qwen4 35B-A3B",
      "Qwen's newest MoE (released 2026-12-03): hybrid linear/sparse attention, n-gram embeddings "
      "and a built-in MTP draft head, with a native 1M-token window. vLLM publishes an official DGX "
-     "Spark (GB10) recipe, written for the official FP8 checkpoint. Benchmarked here at full BF16 "
-     "precision on request; BF16 only just fits in the Spark's 128GB, which limits context and "
-     "concurrency (see the leaderboard caveat). Qwen/Qwen4-35B-A3B-FP8 is the build the recipe targets."),
+     "Spark (GB10) recipe for Qwen's own FP8 checkpoint, which is what is benchmarked here (37.6GiB "
+     "of GPU weights, full 262K context). The BF16 original was also tested and only just fits in "
+     "128GB (32K context, ~46K-token KV pool); FP8 scored better on 3 of 4 headline numbers."),
     ("ornith", "Ornith 1.0",
      "Not an NVIDIA/HF/Unsloth official GB10 pick — a dense agentic-coding model built on "
      "Qwen 3.5 by deepreinforce-ai, tuned for terminal-based coding agents. Added on request."),

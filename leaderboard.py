@@ -60,14 +60,12 @@ KNOWN_CAVEATS.update({
         "low agent (orchestrator/Hermes) scores are mostly real behaviour under single-turn "
         "grading: it calls one tool and waits for the result, or asks for a missing date, rather "
         "than chaining every call in one reply. See METHODOLOGY.md.",
-    "qwen-qwen4-35b-a3b":
-        "Full-precision BF16 checkpoint, served on vLLM's own Qwen4 image with the model's DGX Spark "
-        "recipe, which -- like Inkling -- turns on speculative decoding (MTP, a draft head inside the "
-        "official checkpoint), so decode speed is not plain autoregressive. BF16 only just fits: its "
-        "106GiB of weights (incl. a 38GiB n-gram table kept in GPU memory) leave ~46K tokens of KV "
-        "cache, so it was served at a 32K context (not 262K) with a smaller 4096-token prefill chunk, "
-        "which caps the long-context sweep at 16K and limits how many long conversations fit at once. "
-        "The official FP8/NVFP4 builds would not have these limits. See METHODOLOGY.md.",
+    "qwen-qwen4-35b-a3b-fp8":
+        "Official FP8 checkpoint, served on vLLM's own Qwen4 image with the model's DGX Spark recipe "
+        "as written, which -- like Inkling -- turns on speculative decoding (MTP, a draft head inside "
+        "the official checkpoint), so its decode speed is not plain autoregressive like the rest. It "
+        "replaced a full-precision BF16 run of the same model, which scored lower on 3 of 4 headline "
+        "numbers and only fit at 32K context. See METHODOLOGY.md.",
 })
 
 

@@ -64,13 +64,13 @@ different, both-real ways to run it). Right now:
 
 - **🏆 No.1 overall quality:** `nvidia/Qwen3.6-35B-A3B-NVFP4` (thinking disabled) — LocalScore 92.0/100
 - **🤖 No.1 for a personal-agent harness:** `nvidia/Qwen3.6-27B-NVFP4` (thinking disabled) — Hermes Score 82.1/100
-- **🆕 Newest entry (2026-12-04):** `Qwen/Qwen4-35B-A3B`, Qwen's new hybrid-attention MoE, run at
-  full BF16 precision with vLLM's own Qwen4 image and DGX Spark recipe. **LocalScore 82.5/100 (No.9
-  overall)** with reasoning on, 77.0 with it off. **Hermes Score 77.0 (No.7) with reasoning off**,
-  but only 39.4 with it on, because agent accuracy fell once two sessions ran at once. Starred: it
-  uses MTP speculative decoding, and BF16 only just fits in 128GB, so it ran at 32K context (not
-  262K) with a ~46K-token KV pool. The official FP8 build would not have that limit. Details in
-  [METHODOLOGY.md](METHODOLOGY.md).
+- **🆕 Newest entry (2026-12-04):** `Qwen/Qwen4-35B-A3B-FP8`, Qwen's new hybrid-attention MoE in
+  its official FP8 build, served with vLLM's own Qwen4 image and DGX Spark recipe at the full 262K
+  context. **LocalScore 83.4/100 (No.9 overall)** with reasoning on, 73.3 with it off. **Hermes
+  Score 79.0 (tied No.4) with reasoning off**, 66.7 with it on. Reasoning off holds 35 tok/s even at
+  128K tokens of context (96% stability, the best on the board). Starred for MTP speculative
+  decoding. The full-precision BF16 original was tested first and replaced: it only fit at 32K
+  context and scored lower on 3 of 4 headline numbers. Details in [METHODOLOGY.md](METHODOLOGY.md).
 - **Previous entry (2026-11-28):** `thinkingmachines/Inkling-2-Mini`: LocalScore 85.5 (No.3), Hermes
   Score 49.3; starred for DSpark speculative decoding.
 

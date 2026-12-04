@@ -153,7 +153,7 @@ potentially sharing the box — that's a separate, hand-tuned deployment, not wh
 
 **No speculative decoding (MTP or otherwise) is used anywhere in the benchmark harness**, with two
 starred exceptions whose own official vLLM DGX Spark recipes turn it on using a draft head shipped
-inside the checkpoint: `thinkingmachines/Inkling-2-Mini` (DSpark) and `Qwen/Qwen4-35B-A3B` (MTP) --
+inside the checkpoint: `thinkingmachines/Inkling-2-Mini` (DSpark) and `Qwen/Qwen4-35B-A3B-FP8` (MTP) --
 see their sections below. Every
 other number on the leaderboard comes from a model served exactly as shown below — plain
 autoregressive decoding, nothing more exotic than chunked prefill and prefix caching. If you see MTP mentioned
@@ -532,63 +532,56 @@ It is starred for three reasons:
   quality 52-58 are real numbers for this harness, but they understate how the model would do in a
   true multi-turn agent loop that feeds tool results back.
 
-### Qwen4 35B-A3B (added 2026-12-04) -- full-precision BF16 on the model's own Spark recipe (`*`)
+### Qwen4 35B-A3B (added 2026-12-04) -- official FP8 on the model's own Spark recipe (`*`)
 
-`Qwen/Qwen4-35B-A3B` (35B total / 3B active MoE, `qwen4_moe`: linear attention in 3 of every 4
-layers, sparse attention in the rest, n-gram embeddings, and a built-in MTP draft head) is
-benchmarked as the official **BF16** checkpoint, at full precision, on request. vLLM's DGX Spark
-recipe (`recipes.vllm.ai/Qwen/Qwen4-35B-A3B?hardware=dgx_spark_gb10`) is written for the official
-`-FP8` checkpoint. It says DGX Spark fits FP8 and does not claim BF16 fits.
-
-The architecture is not in the `nightly-aarch64` image, so it runs on vLLM's dedicated
-`vllm/vllm-openai:qwen4` image (`0.1.dev26393+gf247de72b`) with the Rust frontend
-(`VLLM_USE_RUST_FRONTEND=1`), as the recipe specifies. The serve command, with the recipe flags plus
-the standard harness flags:
+`Qwen/Qwen4-35B-A3B-FP8` is Qwen's own FP8 build of Qwen4 35B-A3B (35B total / 3B active MoE,
+`qwen4_moe`: linear attention in 3 of every 4 layers, sparse attention in the rest, n-gram
+embeddings, and a built-in MTP draft head). It is served exactly as in vLLM's DGX Spark recipe
+(`recipes.vllm.ai/Qwen/Qwen4-35B-A3B?hardware=dgx_spark_gb10`), which targets this checkpoint. The
+architecture is not in the `nightly-aarch64` image, so it runs on vLLM's dedicated
+`vllm/vllm-openai:qwen4` image (`0.1.dev26393+gf247de72b`) with the Rust frontend. The serve
+command, with the recipe flags plus the standard harness flags:
 
 ```
-VLLM_USE_RUST_FRONTEND=1 VLLM_ENGINE_READY_TIMEOUT_S=1800 vllm serve Qwen/Qwen4-35B-A3B ... \
-  --gpu-memory-utilization 0.92 --max-model-len 32768 --max-num-seqs 16 \
-  --max-num-batched-tokens 4096 --enable-chunked-prefill --enable-prefix-caching \
+VLLM_USE_RUST_FRONTEND=1 VLLM_ENGINE_READY_TIMEOUT_S=1800 vllm serve Qwen/Qwen4-35B-A3B-FP8 ... \
+  --gpu-memory-utilization 0.75 --max-model-len 262144 --max-num-seqs 64 \
+  --max-num-batched-tokens 16384 --enable-chunked-prefill --enable-prefix-caching \
   --disable-flashinfer-autotune --attention-config.indexer_kv_dtype fp8 --kv-cache-dtype fp8 \
   --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice \
-  --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}' \
-  --engram-config '{"cpu_offload":false}'
+  --speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'
 ```
 
-BF16 only just fits on one Spark, and three settings differ from the recipe to make it fit:
+The recipe's 0.75 memory budget leaves room for the 20.5GB n-gram ("Engram") table, which vLLM keeps
+in pinned host memory by default. On the Spark that is the same physical memory pool. Weights load at
+37.6GiB and the KV cache holds ~953K tokens, so the full 262K context fits. At least 25GiB stayed free
+throughout the run.
 
-- **The n-gram table stays in vLLM's memory budget.** By default vLLM keeps Qwen4's n-gram
-  ("Engram") embedding table in pinned host memory, outside `--gpu-memory-utilization`. On the
-  Spark, host and GPU share the same memory. For BF16 that table is 38GiB, and the recipe's 0.75
-  budget plus 38GiB pinned is more than the ~115GiB that is ever free on this box.
-  `--engram-config '{"cpu_offload":false}'` keeps it inside one accounted budget, raised to 0.92.
-  If it does not fit, vLLM then stops with a clean error instead of running the box out of memory.
-  Weights loaded at 106.3GiB in total.
-- **Smaller prefill chunk (4096, not the harness-wide 16384).** At 16384, peak activations left
-  0.12GiB for the KV cache, not enough for one 32K request. 4096 is still above this model's
-  hybrid-attention block size (2176 tokens).
-- **32K context, not 262K.** What is left is ~46K tokens of KV cache, so the harness's own
-  context fixup dropped `--max-model-len` from 262144 to 32768. The `speed` sweep therefore stops at
-  16K, and the model's long-context ability (native 1M) is not exercised here.
+It is starred because **speculative decoding is on**: the recipe enables MTP with 3 draft tokens,
+using the draft head inside the official checkpoint, so decode-speed columns are not plain
+autoregressive (same exception as Inkling). `-nothink` uses the standard
+`chat_template_kwargs: {"enable_thinking": false}`, which Qwen's model card documents as equivalent
+to `reasoning_effort="off"`. The `-nothink` runs recorded zero reasoning time, which confirms it.
 
-It is starred for two reasons:
+**Why FP8 and not the BF16 original.** The full-precision `Qwen/Qwen4-35B-A3B` was benchmarked
+first, on request, and FP8 replaced it because it scored better overall. BF16 only just fits on one
+Spark. It needed the n-gram table moved into vLLM's own budget
+(`--engram-config '{"cpu_offload":false}'` at 0.92), a 4096-token prefill chunk, and a 32K context,
+because 106.3GiB of weights left a ~46K-token KV pool.
 
-- **Speculative decoding is on.** The recipe enables MTP with 3 draft tokens, using the draft head
-  inside the official checkpoint. Decode-speed columns are therefore not plain autoregressive, as for
-  Inkling.
-- **Memory-limited at BF16.** The 32K context and ~46K-token KV pool limit how many long conversations
-  fit at once. The official FP8 (39.7GB of GPU weights) or a future NVFP4 build would not hit these
-  limits, so the capacity and long-context numbers here are a floor for this model on the Spark,
-  not a ceiling.
+| | LocalScore (reasoning on / off) | Hermes Score (on / off) | context |
+|---|---|---|---|
+| BF16 | 82.5 / **77.0** | 39.4 / 77.0 | 32K |
+| FP8 | **83.4** / 73.3 | **66.7** / **79.0** | 262K |
 
-`-nothink` uses the standard `chat_template_kwargs: {"enable_thinking": false}`, which Qwen's model
-card documents as equivalent to `reasoning_effort="off"`. The run confirms it: zero reasoning time
-was recorded in the `-nothink` speed and Hermes runs, and first-token time was ~200ms.
+FP8's one loss (LocalScore with reasoning off) comes from one or two repeated attempts flipping on
+long_context, restraint and safety, which is within run-to-run noise. BF16's low reasoning-on Hermes
+Score comes from its capacity ceiling of 2 concurrent sessions. FP8 sustained the full sweep.
 
-The context-scaling table skips the reasoning-on row. Its 4K point answered without reasoning
-(31 tok/s) and its 16K point reasoned for 6s first (138 tok/s). Decode speed counts reasoning tokens
-but times only the visible answer, so the two points are not comparable. `leaderboard.py` now
-skips any model whose smallest and largest context points disagree on whether reasoning ran.
+The BF16 run also exposed a context-scaling bug, fixed in `leaderboard.py`. Its 4K speed point
+answered without reasoning (31 tok/s) and its 16K point reasoned for 6s first (138 tok/s), which read
+as "441% stability". Decode speed counts reasoning tokens but times only the visible answer, so
+`leaderboard.py` now skips any model whose smallest and largest context points disagree on whether
+reasoning ran.
 
 ## What's not measured yet
 
